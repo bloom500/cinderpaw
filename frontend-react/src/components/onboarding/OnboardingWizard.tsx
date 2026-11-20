@@ -37,6 +37,7 @@ import { CHATGPT_ID, signInWithChatGPT } from '@/lib/chatgptSignIn';
 import { CinderpawMascot, usePrefersReducedMotion } from '@/components/chat/mascot/CinderpawMascot';
 import { ModelLogo } from '@/lib/modelLogos';
 import { ImportCard } from './ImportCard';
+import { TeamExample } from './TeamExample';
 import logoUrl from '@/assets/logo.svg';
 import { WhatIsSent } from '@/components/usage/WhatIsSent';
 import { cn, SECONDARY_BUTTON } from '@/lib/utils';
@@ -268,15 +269,30 @@ export function StepIntro({ title, lead, body, voice }: { title: ReactNode; lead
 // ── Step 1: Welcome ─────────────────────────────────────────────────────────
 
 function WelcomeStep() {
+  const [example, setExample] = useState(false);
+  const demoButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (!example && restoreFocus.current) {
+      demoButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [example]);
+  if (example) return <TeamExample onClose={() => { restoreFocus.current = true; setExample(false); }} />;
   return (
     <div>
-      <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <StepIntro
-          voice="onboarding.welcome"
-          title={<>Your AI<br />team</>}
-          lead="For you, and for your business."
-          body="It makes your posts, answers your customers, compares prices and books a table. It always asks before it posts, pays or books."
-        />
+      <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <div>
+          <StepIntro
+            voice="onboarding.welcome"
+            title={<>Your AI<br />team</>}
+            lead="Give Cubby a job."
+            body="Cubby can ask a teammate for help. You can open their chat and see what they found."
+          />
+          <button ref={demoButton} type="button" onClick={() => setExample(true)} className={cn(SECONDARY_BUTTON, 'mt-4 inline-flex items-center gap-2')}>
+            Try the team <ArrowRight size={16} />
+          </button>
+        </div>
         <TeamFilm />
       </div>
       <ImportCard />
@@ -285,11 +301,9 @@ function WelcomeStep() {
 }
 
 /**
- * The "Your AI team" film (videos/your-ai-team): one day in Ana's flower shop,
- * the four jobs, 37 s. It starts without sound: a webview starts a video on its
- * own only when it is muted, and nobody opening an app for the first time
- * should meet music they did not ask for. One button turns the music on and
- * plays it from the start. With reduced motion nothing plays until asked.
+ * Cubby and Atlas read a school trip note together. A webview starts a video on its
+ * own only when it is muted. Turning on sound plays the clip from the start.
+ * With reduced motion nothing plays until asked.
  * WebM first (Linux webviews ship VP9 more often than H.264), MP4 for the rest,
  * and the poster stays if neither can play. Full screen opens it over the
  * whole screen (Darius, 31 Oct), from where it was.
@@ -357,7 +371,7 @@ function TeamFilm() {
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
         onClick={still ? undefined : togglePause}
-        aria-label="A short film: one day in Ana's flower shop. Cinderpaw makes her post, compares prices, answers a customer after closing and books a table, asking her before it posts or books."
+        aria-label="Cubby asks Atlas to check a school trip note. Bring water, lunch and a raincoat. Meet at school at 8:30. The bus leaves at 9."
       >
         <source src={filmWebm} type="video/webm" />
         <source src={filmMp4} type="video/mp4" />
@@ -1096,7 +1110,7 @@ function CloudProviderForm({ def }: { def: typeof CURATED_PROVIDERS[number] }) {
 
 // ── Step 3: Done ────────────────────────────────────────────────────────────
 
-/** The film's four jobs, as first tasks. Each fills the chat box and stops
+/** Suggested first tasks. Each fills the chat box and stops
  *  there (the Home intents' rule): the person reads it and presses Enter. */
 const FIRST_TASKS: { icon: LucideIcon; team: string; task: string }[] = [
   { icon: Megaphone, team: 'Marketing', task: "Make a poster and a short post for my shop's weekend sale" },

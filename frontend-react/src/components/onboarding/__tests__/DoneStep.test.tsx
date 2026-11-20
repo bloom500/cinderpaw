@@ -38,6 +38,26 @@ beforeEach(() => {
 const renderWizard = () => render(<MemoryRouter><OnboardingWizard /></MemoryRouter>);
 
 describe('the welcome card', () => {
+  it('lets someone inspect the sample offline, revisit its source and return to setup', async () => {
+    const user = userEvent.setup();
+    useOnboarding.setState({ step: 0 });
+    renderWizard();
+    const button = (name: string) => screen.getByRole('button', { name });
+    await user.click(button('Try the team'));
+    expect(screen.getByRole('heading', { name: 'Try the team' })).toHaveFocus();
+    await user.click(button('Ask Cubby'));
+    expect(screen.getByText(/Atlas, check the times/)).toBeVisible();
+    await user.click(button('See what Atlas found'));
+    expect(button('The source')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('Read Cubby’s answer'));
+    expect(screen.getByText(/^Pack water, lunch and a raincoat/)).toBeVisible();
+    await user.click(button('The source'));
+    await user.click(button('Back to film'));
+    expect(button('Try the team')).toHaveFocus();
+    expect(useOnboarding.getState().step).toBe(0);
+    await user.click(button('Try the team'));
+    expect(button('Your question')).toHaveAttribute('aria-pressed', 'true');
+  });
   it('keeps keyboard focus on setup and returns it to the film button after fullscreen', async () => {
     const user = userEvent.setup();
     useOnboarding.setState({ step: 0 });
