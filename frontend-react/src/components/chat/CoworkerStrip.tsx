@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, ChevronRight, Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CinderpawMascot } from './mascot/CinderpawMascot';
 import { elapsedLabel, stepTitle } from './MessageChain';
 import { kindOf } from '@/hooks/useLiveToolActivity';
 import { Markdown } from '@/lib/markdown';
 import { stripTeammates, type StripTeammate } from '@/lib/coworkStrip';
+import { relaysFor } from '@/lib/teamFlow';
+import { cn } from '@/lib/utils';
+import { CoworkAvatar } from './CoworkTranscriptPanel';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 import { useUI } from '@/stores/ui';
 import logoUrl from '@/assets/logo.svg';
@@ -32,6 +35,43 @@ function Figure({ working }: { working: boolean }) {
   );
 }
 
+/** "How they worked it out": the teammates' own messages in this chat, folded until asked for. */
+function HowTheyWorked({ agentId }: { agentId: string }) {
+  const exchanges = useCoworkTranscript((s) => s.exchanges);
+  const threadId = useCoworkTranscript((s) => s.activeThreadId);
+  const relays = useMemo(() => (threadId ? relaysFor(exchanges, threadId, agentId) : []), [exchanges, threadId, agentId]);
+  const [open, setOpen] = useState(false);
+  if (relays.length === 0) return null;
+  const name = (id: string, given?: string) => given?.trim() || id.split(':').pop() || id;
+  return (
+    <div className="mt-3 border-t border-border-subtle pt-2.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 text-2xs text-text-muted hover:text-text-primary"
+      >
+        <ChevronRight size={12} className={cn('transition-transform duration-300', open && 'rotate-90')} />
+        How they worked it out · {relays.length} {relays.length === 1 ? 'message' : 'messages'}
+      </button>
+      {open && (
+        <ul className="mt-2 flex max-h-56 flex-col gap-2 overflow-auto">
+          {relays.map((r) => (
+            <li key={r.id} className="flex gap-2 text-2xs text-text-muted">
+              <CoworkAvatar id={r.fromAgentId} name={r.fromName} className="mt-px size-[18px]" />
+              <span className="min-w-0">
+                <span className="font-medium text-text-primary">{name(r.fromAgentId, r.fromName)} to {name(r.toAgentId, r.toName)}</span>
+                {r.requestText && <> · {r.requestText}</>}
+                {r.responseText && <span className="mt-0.5 line-clamp-3 block">↳ {r.responseText}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Card({ t }: { t: StripTeammate }) {
   const markSeen = useCoworkTranscript((s) => s.markSeen);
   const [viewing, setViewing] = useState(false);
@@ -48,6 +88,8 @@ function Card({ t }: { t: StripTeammate }) {
         <button
           type="button"
           aria-label={`${t.name}, ${working ? 'working' : 'has an answer'}`}
+          // Where a teammate's answer lands when it comes back (TeamFlow).
+          data-coworker-card={t.agentId}
           className="flex min-w-0 max-w-56 shrink-0 items-center gap-2 rounded-2xl border border-border-default bg-bg-elevated py-1.5 pl-1.5 pr-3 text-left hover:bg-text-primary/5"
         >
           <Figure working={working} />
@@ -77,6 +119,7 @@ function Card({ t }: { t: StripTeammate }) {
             ))}
           </ul>
         )}
+        <HowTheyWorked agentId={t.agentId} />
         {!working && t.answer && (viewing ? (
           <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-border-subtle bg-bg-surface px-3 py-2 text-sm">
             <Markdown>{t.answer}</Markdown>

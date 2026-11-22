@@ -9,6 +9,7 @@ import { useGlobalHotkeys } from '@/hooks/useGlobalHotkeys';
 import { useDreamCycle } from '@/hooks/useDreamCycle';
 import { DownloadStatus } from './DownloadStatus';
 import { SideNav, NAV_W, NAV_COLLAPSED_W } from './SideNav';
+import { TeamFlow } from '@/components/team/TeamFlow';
 import { SearchOverlay } from '@/components/chat/SearchOverlay';
 import { CinderpawGlobalMount } from '@/components/chat/CinderpawGlobalMount';
 import { UpdateToast } from '@/components/UpdateToast';
@@ -91,6 +92,8 @@ export function AppShell() {
           on every page. It lived in the chat page: on the Artifacts page the
           list never came back and the gallery loaded for good (20 Oct). */}
       <CinderpawGlobalMount />
+      {/* Teamwork you can see: drops between the chat and the teammates (TeamFlow). */}
+      <TeamFlow />
       <WhatsNew />
       <ConnectedDialog />
       {/* A web page's alert, confirm, prompt or "Leave site?", on every page:

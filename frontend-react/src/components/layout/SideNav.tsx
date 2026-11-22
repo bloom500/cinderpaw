@@ -23,6 +23,7 @@ import { useArtifacts } from '@/stores/artifacts';
 import { useBrowser } from '@/stores/browser';
 import { useCoworkTeam } from '@/stores/coworkTeam';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
+import { isLiveWork, roundFor } from '@/lib/teamFlow';
 import { useOnboarding } from '@/stores/onboarding';
 import { CoworkAvatar } from '@/components/chat/CoworkTranscriptPanel';
 import { cn } from '@/lib/utils';
@@ -433,7 +434,8 @@ function TeamContacts() {
   return (
     <div role="group" aria-label="Team" className="mb-3 space-y-0.5">
       <NavLink to="/chat" className={rowClass}>
-        <img src={logoUrl} alt="" className="size-7 shrink-0" />
+        {/* data-teammate-avatar: where TeamFlow's drops start and land. */}
+        <img src={logoUrl} alt="" data-teammate-avatar="cubby" className="size-7 shrink-0" />
         <span className="truncate font-medium">{mainName}</span>
       </NavLink>
       {roster.map((teammate) => {
@@ -444,17 +446,29 @@ function TeamContacts() {
           return text && (!last || at >= last.at) ? { text, at } : last;
         }, teammate.lastMessage);
         const at = latest && new Date(latest.at);
+        // At work right now (for any chat): an arc of light orbits the avatar and the line
+        // under the name says what it was asked, so nobody has to wonder whether it is busy.
+        const work = exchanges.find((e) => e.toAgentId === teammate.id && isLiveWork(e));
+        // Sent back for another try in the same chat: "Round 2" beside the name.
+        const round = work && work.fromAgentId === 'human' ? roundFor(exchanges, work.threadId, teammate.id) : 1;
         return (
           <NavLink key={teammate.id} to={`/teammates/${encodeURIComponent(teammate.id)}`} className={rowClass}>
-            <CoworkAvatar id={teammate.id} name={teammate.name} className="size-7" />
+            <span data-teammate-avatar={teammate.id} className="relative shrink-0 rounded-full">
+              <CoworkAvatar id={teammate.id} name={teammate.name} className="size-7" />
+              {work && <span aria-hidden className="team-orbit" />}
+            </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-1.5">
                 <span className="truncate font-medium">{teammate.name}</span>
-                {teammate.role.trim() && <span title={teammate.role} className="min-w-0 max-w-[65%] truncate text-right text-2xs text-text-muted">
+                {round > 1 ? (
+                  <span className="shrink-0 rounded-full bg-brand/15 px-1.5 text-2xs font-medium text-brand">Round {round}</span>
+                ) : teammate.role.trim() && <span title={teammate.role} className="min-w-0 max-w-[65%] truncate text-right text-2xs text-text-muted">
                   {teammate.role}
                 </span>}
               </span>
-              {latest && <span className="flex items-baseline justify-between gap-1.5">
+              {work ? (
+                <span className="block truncate text-xs team-shimmer">{work.requestText?.trim() || 'Working'}</span>
+              ) : latest && <span className="flex items-baseline justify-between gap-1.5">
                 <span className="truncate text-xs text-text-muted">{latest.text}</span>
                 {at && <time dateTime={at.toISOString()} className="shrink-0 text-2xs text-text-muted">
                   {at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}

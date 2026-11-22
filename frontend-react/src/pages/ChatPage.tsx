@@ -30,6 +30,7 @@ import { ComposerTip, TEACH_PROMPT } from '@/components/chat/ComposerTip';
 import { AgentsOnboarding } from '@/components/agents/onboarding/AgentsOnboarding';
 import { useOnboarding } from '@/stores/onboarding';
 import { CoworkerStrip } from '@/components/chat/CoworkerStrip';
+import { LiveIsland } from '@/components/chat/LiveIsland';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 import { useCinderpawSendMessage } from '@/hooks/useCinderpaw';
 import { useCinderpawStore } from '@/stores/cinderpaw';
@@ -478,6 +479,8 @@ export function ChatPage() {
               chatInputRef.current?.focus();
             }}
           />
+          {/* Who is working for this chat, who asked whom, for how long. */}
+          <LiveIsland />
           <ChatInput
             ref={chatInputRef}
             isEmpty={isEmpty}
