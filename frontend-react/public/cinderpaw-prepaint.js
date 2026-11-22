@@ -81,6 +81,37 @@
   /* Native widgets (selects, checkboxes, scrollbars) follow the theme too. */
   rootEl.style.colorScheme = resolved;
 
+  /* The startup skeleton (22 Nov). When the app has measured its own first
+   * screen before (src/lib/startupSkeleton.ts), that shape is drawn instead of
+   * the sleeping Cubby, by public/cinderpaw-skeleton.js, and handed over layer
+   * by layer. Only a returning person who finished onboarding, at the same
+   * window size: anything else would draw bars where nothing appears, and the
+   * screen would jump. Without it the Cubby scene below is unchanged. */
+  var SKELETON_KEY = 'cinderpaw.skeleton';
+  var ONBOARDING_KEY = 'cinderpaw.onboarding';
+  /* After React mounts, the first data (the chat list) gets this long to paint. */
+  var SKELETON_SETTLE_MS = 350;
+  /* The gap between the layers leaving: sidebar, page, composer. */
+  var SKELETON_LAYER_GAP_MS = 130;
+  function readSkeleton() {
+    try {
+      var onboarding = JSON.parse(window.localStorage.getItem(ONBOARDING_KEY) || 'null');
+      if (!onboarding || onboarding.completed !== true) return null;
+      var snap = JSON.parse(window.localStorage.getItem(SKELETON_KEY) || 'null');
+      if (!snap || snap.v !== 1 || !snap.bones || !snap.bones.length) return null;
+      if (Math.abs(snap.w - window.innerWidth) > 24 || Math.abs(snap.h - window.innerHeight) > 24) return null;
+      return snap;
+    } catch (_err) {
+      return null;
+    }
+  }
+  /* The small windows on this bundle all carry a hash; only the app window draws a skeleton. */
+  var skeleton = location.hash ? null : readSkeleton();
+  if (skeleton) {
+    rootEl.classList.add('cinderpaw-skeleton');
+    window.__cinderpawSkeleton = skeleton;
+  }
+
   /* Everything below needs the DOM. This script is a BLOCKING script in
    * <head> — by design, so `data-theme` above is stamped before the first
    * paint — which means <body> has not been parsed yet and both lookups
@@ -108,6 +139,23 @@
       dismissed = true;
       if (poll) window.clearInterval(poll);
       startup.setAttribute('aria-hidden', 'true');
+      if (skeleton) {
+        /* No presentation floor: the skeleton IS the app's shape, so it leaves
+         * as soon as the first data has painted, one layer after another. */
+        window.setTimeout(function () {
+          rootEl.classList.add('cinderpaw-ready');
+          var layers = startup.querySelectorAll('.cp-sk-layer');
+          for (var i = 0; i < layers.length; i++) {
+            (function (layer, delay) {
+              window.setTimeout(function () { layer.classList.add('cp-sk-gone'); }, delay);
+            })(layers[i], i * SKELETON_LAYER_GAP_MS);
+          }
+          window.setTimeout(function () {
+            if (startup.parentNode) startup.parentNode.removeChild(startup);
+          }, layers.length * SKELETON_LAYER_GAP_MS + FADE_MS);
+        }, SKELETON_SETTLE_MS);
+        return;
+      }
       /* Hold the surface for MIN_HOLD_MS from first script run, whatever the
        * mount speed — the fade itself stays FADE_MS. */
       var wait = Math.max(0, MIN_HOLD_MS - (Date.now() - SEEN_AT));
