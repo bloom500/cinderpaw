@@ -186,6 +186,45 @@
         #cinderpaw-startup { transition: opacity 0.45s ease; }
         html.cinderpaw-ready #cinderpaw-startup { transform: none; }
       }
+      /* The startup skeleton (22 Nov, public/cinderpaw-skeleton.js). The scene's
+         own ground and art step aside; three layers, each opaque, stand in for
+         the sidebar, the page and the composer, and leave one after another.
+         Colours are the shell tokens, hard-coded for the same reason as above. */
+      html.cinderpaw-skeleton #cinderpaw-startup { background-color: transparent; }
+      html.cinderpaw-skeleton #cinderpaw-startup::before,
+      html.cinderpaw-skeleton #cinderpaw-startup::after,
+      html.cinderpaw-skeleton .cinderpaw-startup-mascot,
+      html.cinderpaw-skeleton .cinderpaw-startup-name,
+      html.cinderpaw-skeleton .cinderpaw-startup-ember,
+      html.cinderpaw-skeleton .cinderpaw-startup-light { display: none; }
+      html.cinderpaw-skeleton.cinderpaw-ready #cinderpaw-startup { opacity: 1; transform: none; }
+      .cp-sk-layer { position: fixed; transition: opacity 0.42s cubic-bezier(.22,1,.36,1); }
+      .cp-sk-gone { opacity: 0; }
+      .cp-sk-side { background: #181210; border-right: 1px solid #3A2C23; }
+      .cp-sk-page, .cp-sk-composer { background: #1B1410; }
+      .cp-sk-composer { border-radius: 36px; }
+      html[data-theme="light"] .cp-sk-side { background: #F0E7DA; border-right-color: #DCCDB8; }
+      html[data-theme="light"] .cp-sk-page, html[data-theme="light"] .cp-sk-composer { background: #F7F1E8; }
+      /* The bars breathe together, one sheet per layer, opacity only: the compositor does it
+         without repainting a bar while the app is still loading (a moving shine repainted
+         every bar every frame, measured 22 Nov). They drift up a little as they leave. */
+      .cp-sk-bones {
+        position: absolute;
+        inset: 0;
+        animation: cp-breathe 1.6s ease-in-out infinite;
+        transition: transform 0.42s cubic-bezier(.22,1,.36,1);
+        will-change: opacity;
+      }
+      @keyframes cp-breathe { 50% { opacity: 0.5; } }
+      .cp-sk-gone .cp-sk-bones { transform: translateY(-4px); }
+      .cp-bone { position: absolute; background: rgba(245, 235, 221, 0.09); }
+      html[data-theme="light"] .cp-bone { background: rgba(30, 24, 19, 0.08); }
+      .cp-bone-box { background: none; border: 1px solid #30241C; }
+      html[data-theme="light"] .cp-bone-box { border-color: #E5D9C8; }
+      @media (prefers-reduced-motion: reduce) {
+        .cp-sk-bones { animation: none; transition: none; }
+        .cp-sk-gone .cp-sk-bones { transform: none; }
+      }
     </style>
   </head>
   <body>
@@ -271,6 +310,8 @@
       <div class="cinderpaw-startup-ember" aria-hidden="true"></div>
       <div class="cinderpaw-startup-sr" role="status">Starting</div>
     </div>
+    <!-- Draws the startup skeleton into the scene above when there is one (blocking on purpose: in the first paint). -->
+    <script src="/cinderpaw-skeleton.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

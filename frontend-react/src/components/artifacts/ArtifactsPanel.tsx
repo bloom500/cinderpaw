@@ -671,12 +671,13 @@ function deleteWithUndo(row: Pick<ArtifactRow, 'id' | 'title'>) {
  * and the app then ran only after the code's letters finished (Darius, 26 Oct).
  * The line count moves, so it never looks stuck.
  */
-function Building({ content }: { content: string }) {
+const BUILDING_TITLE: Record<string, string> = { html: 'Building your page', app: 'Building your app', table: 'Building your table', csv: 'Building your table' };
+function Building({ content, kind }: { content: string; kind?: string }) {
   const lines = content ? content.split('\n').length : 0;
   return (
     <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-      <BuildingMark />
-      <p className="font-display text-xl text-text-primary">Building</p>
+      <BuildingMark kind={kind} lines={lines} />
+      <p className="font-display text-xl text-text-primary">{(kind && BUILDING_TITLE[kind]) || 'Building'}</p>
       <p className="text-xs tabular-nums text-text-muted">
         {`${lines.toLocaleString()} ${lines === 1 ? 'line' : 'lines'} written. It opens here when it is ready.`}
       </p>
@@ -973,7 +974,7 @@ function Viewer({ googleRegistered }: { googleRegistered: boolean }) {
       ) : (
         <div ref={viewer} className="contents">
           {/* Built out of sight: what arrived, not the letters paced so far. */}
-          <Preview kind={viewKind} title={row.title} content={viewKind === 'building' ? content : text} id={row.id} ember={ember} />
+          <Preview kind={viewKind} sourceKind={row.kind} title={row.title} content={viewKind === 'building' ? content : text} id={row.id} ember={ember} />
         </div>
       )}
     </>
@@ -994,8 +995,8 @@ function Viewer({ googleRegistered }: { googleRegistered: boolean }) {
  * `srcdoc` rather than a URL: there is no origin to serve it from, and none is
  * wanted.
  */
-function Preview({ kind, title, content, id = '', ember }: { kind: string; title: string; content: string; id?: string; ember?: Ember }) {
-  if (kind === 'building') return <Building content={content} />;
+function Preview({ kind, sourceKind, title, content, id = '', ember }: { kind: string; sourceKind?: string; title: string; content: string; id?: string; ember?: Ember }) {
+  if (kind === 'building') return <Building content={content} kind={sourceKind} />;
   if (kind === 'table' || isCsvFile(kind, title)) return <TablePreview title={title} content={content} />;
   const image = kind === 'image' ? artifactImageSource(content) : null;
   if (image) {

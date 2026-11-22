@@ -77,4 +77,8 @@ if (pill) void import('./components/call/CallPill').then(({ CallPill }) => mount
 else if (downloadsCard) void import('./components/browser/DownloadsPopup').then(({ DownloadsPopup }) => mount(<DownloadsPopup />));
 else if (agentOverlay) void import('./components/overlay/AgentOverlay').then(({ AgentOverlay }) => mount(<AgentOverlay />));
 else if (agentPill) void import('./components/overlay/AgentPill').then(({ AgentPill }) => mount(<AgentPill />));
-else void import('./App').then(({ default: App }) => mount(<App />));
+else {
+  void import('./App').then(({ default: App }) => mount(<App />));
+  // Measures this start screen for the next start's skeleton (lib/startupSkeleton.ts).
+  void import('./lib/startupSkeleton').then(({ installStartupSkeleton }) => installStartupSkeleton());
+}
