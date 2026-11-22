@@ -347,7 +347,7 @@ function StepRow({ a, pop, big }: { a: ToolActivity; pop: boolean; big: boolean 
   const [choice, setChoice] = useState<boolean | null>(null);
   const open = choice ?? a.status === 'running';
   return (
-    <div className={pop ? 'row-pop' : undefined}>
+    <div className={pop ? 'row-pop' : undefined} data-step-tool={a.tool}>
       <button
         type="button"
         aria-expanded={open}
