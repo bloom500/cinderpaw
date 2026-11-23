@@ -2212,3 +2212,7 @@ span.ember-caret {
   .live-island, .live-island-swap { transition: opacity 0.2s ease; animation: none; }
   .team-orbit, .team-shimmer { animation: none; }
 }
+/* Cubby listens until the first word arrives (StreamingIndicator): a gentle tilt. */
+.cubby-listen { animation: cubby-listen 1.1s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes cubby-listen { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .cubby-listen { animation: none; } }

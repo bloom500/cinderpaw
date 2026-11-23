@@ -7,6 +7,7 @@ import { AudioLinesIcon } from '@/components/ui/animated-icons/audio-lines';
 import { useIconHover } from '@/components/ui/animated-icons/useIconHover';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { markSendOrigin } from '@/lib/sendOrigin';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AttachedFileChip, isLongPaste, pastedText, type AttachedFile } from './AttachedFileChip';
 import { useAttachmentDraft } from './attachmentDrafts';
@@ -561,6 +562,8 @@ function ChatInput({ isEmpty, sendFn }, ref) {
     const before = chat.getState().messages.length;
     const owner = liveDraft.current;
     let posted = false;
+    // The bubble rises from where these words were (lib/sendOrigin).
+    markSendOrigin(taRef.current);
     setText('');
     setAttachedFiles([]);
     setLinks([]);
