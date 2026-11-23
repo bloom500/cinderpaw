@@ -1,4 +1,6 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { takeSendOrigin } from '@/lib/sendOrigin';
+import { RememberedChips } from './RememberedChips';
 import { isVideoName, videoPreviewUrl } from '@/lib/attachments';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, FileText, File as FileIcon, Image as ImageIcon, ThumbsUp, ThumbsDown } from 'lucide-react';
@@ -98,6 +100,23 @@ export const MessageItem = memo(function MessageItem({
 }) {
   const isUser = message.role === 'user';
   const [draft, setDraft] = useState<string | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  // Yours rises out of the composer: a bubble mounted right after a send starts where its
+  // words were typed and flies to its place (FLIP, transform only). Anything else keeps the
+  // row's plain entrance.
+  useLayoutEffect(() => {
+    if (!isUser || !bubbleRef.current || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const from = takeSendOrigin();
+    if (!from) return;
+    const bubble = bubbleRef.current, to = bubble.getBoundingClientRect();
+    if (typeof bubble.animate !== 'function') return;
+    const row = bubble.closest<HTMLElement>('.message-row');
+    if (row) row.style.animation = 'none'; // one motion, not the row's slide on top of the flight
+    bubble.animate([
+      { transform: `translate(${from.left - to.left - 16}px, ${from.top - to.top - 12}px) scale(0.97)`, opacity: 0.6 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 560, easing: 'cubic-bezier(.32,.72,0,1)' });
+  }, [isUser]);
   const t = useT();
   const navigate = useNavigate();
 
@@ -163,7 +182,7 @@ export const MessageItem = memo(function MessageItem({
         ) : (
         // The canvas's 20 20 6 20, on the radius steps (18 and 6): no tail and
         // no shadow, the fill alone makes the shape.
-        <div className="max-w-[78%] rounded-2xl rounded-br-sm px-4 py-3 bg-(--bubble-user) text-text-primary">
+        <div ref={bubbleRef} data-user-bubble="" className="max-w-[78%] rounded-2xl rounded-br-sm px-4 py-3 bg-(--bubble-user) text-text-primary">
           {images.length > 0 && (
             <div className={cn('flex flex-wrap gap-2', (visibleText || fileChips.length > 0) && 'mb-2')}>
               {images.map((src, i) => (
@@ -313,6 +332,7 @@ export const MessageItem = memo(function MessageItem({
           </div>
         </>
       )}
+      <RememberedChips activity={activity} live={streaming} />
       <SourcesList hits={cited} />
       {!streaming && <WrittenFiles paths={writtenFiles(activity, message.content)} />}
       {/* The injected memories, then what a recall lookup found (no Forget:

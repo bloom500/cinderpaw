@@ -156,3 +156,15 @@ export function TeamFlow() {
   }, []);
   return null;
 }
+
+/**
+ * The same drop for any other "this goes there" moment (a remembered fact flowing into Cubby).
+ * Quietly does nothing when motion is reduced, either end is off screen, or TeamFlow (which
+ * owns the liquid filter) is not mounted.
+ */
+export function flowDrop(from: Element, to: Element, size = 14): void {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (!visible(from) || !visible(to) || !document.getElementById('team-flow-goo')) return;
+  const a = centre(from), b = centre(to);
+  void drop(quad(a, [Math.min(a[0], b[0]) + 30, b[1]], b), 780, size, to);
+}

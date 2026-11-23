@@ -10,6 +10,7 @@
  */
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { forSpeech } from './speechText';
+import { bumpTaskbarBadge } from './taskbarBadge';
 
 let permission: Promise<boolean> | null = null;
 
@@ -59,6 +60,7 @@ export async function sendTestNotification(): Promise<boolean> {
 /** Sends only when the window is in the background. Never throws. */
 export async function notifyIfBackground(title: string, body: string): Promise<boolean> {
   if (!inBackground()) return false;
+  bumpTaskbarBadge();
   if (!(await granted())) return false;
   try {
     sendNotification({ title, body });

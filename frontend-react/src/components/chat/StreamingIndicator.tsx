@@ -5,6 +5,7 @@ import { useModel } from '@/stores/model';
 import { onCloudModel, useCinderpawStore } from '@/stores/cinderpaw';
 import { events, type StreamProgressEvent } from '@/lib/tauri';
 import { MessageLoading } from '@/components/ui/message-loading';
+import logoUrl from '@/assets/logo.svg';
 import { kindOf } from '@/hooks/useLiveToolActivity';
 import { elapsedLabel, stepTitle } from './MessageChain';
 
@@ -146,6 +147,8 @@ export function StreamingIndicator({ phase = 'thinking', tool, sessionId: scoped
     <div role="status" aria-label="Generation progress" className="flex items-center gap-2 px-4 py-2 text-text-muted text-xs">
       {/* Hopping dots rather than three that pulse in place: movement reads as
           "working" at a glance, a pulse reads as "waiting for something". */}
+      {/* Cubby listens until the first word (22 Nov mockup): a small tilt, transform only. */}
+      {phase === 'thinking' && <img src={logoUrl} alt="" aria-hidden className="cubby-listen size-4 shrink-0" />}
       <MessageLoading className="shrink-0" />
       <span
         style={{ transition: 'opacity var(--motion-fast) var(--motion-ease)' }}
