@@ -30,6 +30,9 @@ import { useModel } from '@/stores/model';
 import { useCinderpawStore } from '@/stores/cinderpaw';
 import { useCatalog } from '@/stores/catalog';
 import { useNotifications } from '@/stores/notifications';
+import { useCoworkTeam } from '@/stores/coworkTeam';
+import { coworkCharacterSprite } from '@/components/chat/CoworkTranscriptPanel';
+import avatarAtlas from '@/assets/cowork-avatars.webp';
 import { recommendModel } from '@/lib/hardwareRecommendation';
 import { tauri, type DiskEncryptionStatus, type SetupCandidate, type SetupVerifyOutcome } from '@/lib/tauri';
 import { signInWithOpenRouter } from '@/lib/openrouterSignIn';
@@ -168,6 +171,11 @@ export function OnboardingWizard() {
                     }
                     navigate('/chat');
                     void finish();
+                    // The teammates ticked on this card. A refusal is said on screen, not in a log.
+                    const picks = useOnboarding.getState().team;
+                    if (picks.length) void Promise.all(picks.map((id) => useCoworkTeam.getState().hire(id))).then((ok) => {
+                      if (ok.includes(false)) useNotifications.getState().push('error', "I couldn't add your team yet", 'Ask me in the chat and I will set them up.');
+                    });
                   }}
                   // With nothing to answer, "Choose a model" is the one orange action on the card.
                   className={brainReady ? PRIMARY_BUTTON : cn(SECONDARY_BUTTON, 'inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-base')}
@@ -371,7 +379,7 @@ function TeamFilm() {
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
         onClick={still ? undefined : togglePause}
-        aria-label="Cubby asks Atlas to check a school trip note. Bring water, lunch and a raincoat. Meet at school at 8:30. The bus leaves at 9."
+        aria-label="Cubby and Atlas read a school trip note. Pack water, lunch and a raincoat. Meet at school at 8:30 and leave at 9. Then meet eight teammates and see examples of jobs you can give them."
       >
         <source src={filmWebm} type="video/webm" />
         <source src={filmMp4} type="video/mp4" />
@@ -1119,6 +1127,19 @@ const FIRST_TASKS: { icon: LucideIcon; team: string; task: string }[] = [
   { icon: CalendarCheck, team: 'Personal', task: 'Remind me in two minutes to take a stretch break' },
 ];
 
+/** The eight teammates from the film. Ids match the engine's STARTER_TEAM (cowork/starter-team.ts),
+ *  which owns their instructions and tools. None is ticked: the person picks (Darius, 22 Nov). */
+const STARTER_TEAM: { id: string; name: string; role: string }[] = [
+  { id: 'scout', name: 'Scout', role: 'Finds facts online' },
+  { id: 'tally', name: 'Tally', role: 'Works with numbers' },
+  { id: 'pip', name: 'Pip', role: 'Sorts notes and files' },
+  { id: 'moss', name: 'Moss', role: 'Plans days and steps' },
+  { id: 'rook', name: 'Rook', role: 'Checks work for mistakes' },
+  { id: 'loom', name: 'Loom', role: 'Groups ideas' },
+  { id: 'quill', name: 'Quill', role: 'Writes messages and posts' },
+  { id: 'echo', name: 'Echo', role: 'Sums up long text' },
+];
+
 const NAME_INPUT =
   'mt-1.5 w-full rounded-xl border border-border-default bg-bg-surface px-3.5 py-2.5 text-base text-text-primary placeholder:text-text-muted/60 focus:border-brand focus:outline-hidden focus:ring-2 focus:ring-brand/40';
 
@@ -1134,6 +1155,46 @@ function DoneStep() {
   // Picking a job selects it; the button at the bottom starts it. It used to
   // close the wizard on the spot, and he could not tell what had happened (14 Nov).
   const pick = (task: string) => setFirstTask(firstTask === task ? null : task);
+  const renderTask = ({ icon: Icon, team, task }: typeof FIRST_TASKS[number]) => {
+    const picked = firstTask === task;
+    return (
+      <motion.button
+        key={team}
+        type="button"
+        aria-pressed={picked}
+        onClick={() => pick(task)}
+        whileTap={{ scale: 0.97 }}
+        animate={{ scale: picked ? 1.02 : 1 }}
+        transition={BASE}
+        className={cn(
+          'relative flex items-start gap-3 rounded-xl border-2 bg-bg-surface p-4 text-left transition-colors hover:bg-bg-hover',
+          picked ? 'border-brand' : 'border-border-subtle hover:border-brand/50',
+        )}
+      >
+        <Icon size={20} className="mt-0.5 shrink-0 text-brand" />
+        <span className="pr-6">
+          <span className="block text-sm font-medium text-text-secondary">{team}</span>
+          <span className="block text-base text-text-primary">{task}</span>
+        </span>
+        <AnimatePresence>
+          {picked && (
+            <motion.span
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              transition={TICK}
+              className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-brand text-on-brand"
+              aria-hidden
+            >
+              <Check size={14} />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+    );
+  };
+  const team = useOnboarding((s) => s.team);
+  const toggleTeammate = useOnboarding((s) => s.toggleTeammate);
 
   return (
     <div>
@@ -1164,9 +1225,50 @@ function DoneStep() {
         </p>
       )}
 
+      {/* Order = importance (Darius, 23 Nov: the card felt noisy). The title asks for a job, so the
+          jobs come first, in the strongest frames; the team is second, in light frames; the names
+          are optional and last. */}
+      {ready && <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {FIRST_TASKS.map(renderTask)}
+      </div>}
+
+      <fieldset className="mt-8">
+        <legend className="text-sm font-medium text-text-secondary">Your team (optional)</legend>
+        <p className="mt-0.5 text-sm text-text-muted">Tick the helpers you want. I can ask them for help.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {STARTER_TEAM.map(({ id, name, role }) => {
+            const on = team.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleTeammate(id)}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-xl border p-2 text-left transition-colors hover:bg-bg-hover',
+                  on ? 'border-brand bg-brand/5' : 'border-border-subtle bg-bg-surface',
+                )}
+              >
+                <span aria-hidden className="relative size-9 shrink-0 rounded-full bg-no-repeat" style={coworkCharacterSprite(id, avatarAtlas)}>
+                  {on && (
+                    <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-brand text-on-brand ring-2 ring-bg-surface">
+                      <Check size={10} />
+                    </span>
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-text-primary">{name}</span>
+                  <span className="block text-xs leading-snug text-text-muted">{role}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
       {/* 27 Oct: names are optional. A forced field is a decision the person
           must make before anything happens (Settings already allows none). */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className="mt-8 grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="text-sm font-medium text-text-secondary">Your name (optional)</span>
           <input type="text" value={userName} onChange={(e) => setUserName(e.target.value)} placeholder="e.g. Ana" maxLength={40} className={NAME_INPUT} />
@@ -1176,47 +1278,6 @@ function DoneStep() {
           <input type="text" value={agentName} onChange={(e) => setAgentName(e.target.value)} placeholder="Cinderpaw" maxLength={40} className={NAME_INPUT} />
         </label>
       </div>
-
-      {ready && <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        {FIRST_TASKS.map(({ icon: Icon, team, task }) => {
-          const picked = firstTask === task;
-          return (
-            <motion.button
-              key={team}
-              type="button"
-              aria-pressed={picked}
-              onClick={() => pick(task)}
-              whileTap={{ scale: 0.97 }}
-              animate={{ scale: picked ? 1.02 : 1 }}
-              transition={BASE}
-              className={cn(
-                'relative flex items-start gap-3 rounded-xl border-2 bg-bg-surface p-4 text-left transition-colors hover:bg-bg-hover',
-                picked ? 'border-brand' : 'border-border-subtle hover:border-brand/50',
-              )}
-            >
-              <Icon size={20} className="mt-0.5 shrink-0 text-brand" />
-              <span className="pr-6">
-                <span className="block text-sm font-medium text-text-secondary">{team}</span>
-                <span className="block text-base text-text-primary">{task}</span>
-              </span>
-              <AnimatePresence>
-                {picked && (
-                  <motion.span
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    transition={TICK}
-                    className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-brand text-on-brand"
-                    aria-hidden
-                  >
-                    <Check size={14} />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </motion.button>
-          );
-        })}
-      </div>}
 
       {/* Alpha, said once, here: it used to be a card that came back every
           week over whatever the person was doing (Darius, 20 Oct). One quiet

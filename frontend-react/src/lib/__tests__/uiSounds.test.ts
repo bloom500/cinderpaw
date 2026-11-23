@@ -23,8 +23,8 @@ describe('UI sound playback', () => {
   });
   afterEach(() => { stopUiSound(); vi.unstubAllGlobals(); });
 
-  it('ships all thirteen cues with bundled URLs', () => {
-    expect(UI_SOUNDS).toHaveLength(13);
+  it('ships all eighteen cues with bundled URLs', () => {
+    expect(UI_SOUNDS).toHaveLength(18);
     expect(UI_SOUNDS.every((s) => s.url.endsWith('.wav'))).toBe(true);
   });
   it('does not create audio until an interaction unlocks it', async () => {

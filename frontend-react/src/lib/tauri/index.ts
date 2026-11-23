@@ -1222,7 +1222,7 @@ const raw = {
       enabled: opts.enabled ?? null,
     }),
   /** The roster: 'list', or 'remove' one. Answered by a `cowork_team_result` event. */
-  cinderpawCoworkTeam: (action: 'list' | 'remove', agentId?: string) =>
+  cinderpawCoworkTeam: (action: 'list' | 'remove' | 'hire', agentId?: string) =>
     invoke<void>('cinderpaw_cowork_team', { action, agentId: agentId ?? null }),
   cinderpawCoworkSendMessage: (toAgentId: string, body: string, threadId?: string) =>
     invoke<void>('cinderpaw_cowork_send_message', {
@@ -1500,7 +1500,7 @@ export const tauri = {
     coworkApprovalResolve: async (requestId: string, approve: boolean) =>
       raw.cinderpawCoworkApprovalResolve(requestId, approve ? 'approve' : 'reject'),
     coworkHistory: async (threadId?: string | null) => raw.cinderpawCoworkHistory(threadId ?? null),
-    coworkTeam: async (action: 'list' | 'remove', agentId?: string) => raw.cinderpawCoworkTeam(action, agentId),
+    coworkTeam: async (action: 'list' | 'remove' | 'hire', agentId?: string) => raw.cinderpawCoworkTeam(action, agentId),
     coworkSendMessage: async (toAgentId: string, body: string, threadId?: string) =>
       raw.cinderpawCoworkSendMessage(toAgentId, body, threadId),
     /** Abort a teammate's in-flight turn. A cowork turn runs under the session

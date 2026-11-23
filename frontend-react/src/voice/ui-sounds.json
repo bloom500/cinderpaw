@@ -60,6 +60,31 @@
     "sha256": "8ef7cf4140c67db08169ea68921471b320bf9e42ba4b0e704b3a2fc9336958d4"
   },
   {
+    "id": "handoff",
+    "durationMs": 574,
+    "sha256": "18d18f8a70fa48c078dcc787a43c6f984684138c84b86b71726d384dda9de889"
+  },
+  {
+    "id": "relay",
+    "durationMs": 394,
+    "sha256": "590f310f9bc03f5066fdc40ebfbaa815fff0fdcbce5743ec0671c270583c9d63"
+  },
+  {
+    "id": "report",
+    "durationMs": 933,
+    "sha256": "39dad2746d037f4e7c8f4416bdd7ec1f6583646283e2ca5670cd0d7fda4677ee"
+  },
+  {
+    "id": "remembered",
+    "durationMs": 553,
+    "sha256": "640b71a4fbe9b4f841c5e5aa98f88bbb13eedc299448d287a23ea43ac3c7ec11"
+  },
+  {
+    "id": "back-online",
+    "durationMs": 823,
+    "sha256": "4d1da53d85b57ccb4d2344a8aa8cb749a44050064d05990359bbebad34ea8c6e"
+  },
+  {
     "id": "audio-logo",
     "durationMs": 3113,
     "sha256": "90a7336ba5240aeb076b78b86c3ae6ffbcf41782fc711af18aa8a0486e44a154"
