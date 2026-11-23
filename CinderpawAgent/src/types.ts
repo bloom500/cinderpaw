@@ -1537,8 +1537,8 @@ export interface InboundMessage {
   /** Chat model spending limit. A null amount removes it. */
   chatSpendAction?: "get" | "set";
   chatSpendLimitUsd?: number | null;
-  /** Roster payload (type === "cowork_team_op"); "remove" names `toAgentId`. */
-  teamAction?: "list" | "remove";
+  /** Roster payload (type === "cowork_team_op"); "remove" names `toAgentId`, "hire" a starter id. */
+  teamAction?: "list" | "remove" | "hire";
   /** LoRA gate payloads. `loraAction` rides "rsi_lora_review_resolve" (the
    *  card id on the plain `id` field); `loraDomain` optionally scopes
    *  "rsi_lora_train" (default "general"). */

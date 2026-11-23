@@ -101,6 +101,9 @@ export interface OnboardingState {
    */
   firstTask: string | null;
   setFirstTask: (task: string | null) => void;
+  /** Starter teammates ticked on the last card (none by default), hired on finish. */
+  team: string[];
+  toggleTeammate: (id: string) => void;
   /**
    * A brain found on this machine passed a real completion on the brain card
    * ("Use this"). Some of those (a model on disk, Ollama) leave no trace in
@@ -156,6 +159,7 @@ export const DEFAULTS = {
   heardFrom: null,
   shareUsage: false,
   firstTask: null,
+  team: [] as string[],
   brainVerified: false,
   brainWay: null,
   active: false,
@@ -296,6 +300,7 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
   setHeardFrom: (source: string | null) => set({ heardFrom: source }),
   setShareUsage: (on: boolean) => set({ shareUsage: on }),
   setFirstTask: (task: string | null) => set({ firstTask: task }),
+  toggleTeammate: (id: string) => set((s) => ({ team: s.team.includes(id) ? s.team.filter((t) => t !== id) : [...s.team, id] })),
 
   loadPersisted: async () => {
     // Try the layered persistence: localStorage first (sync, no I/O,

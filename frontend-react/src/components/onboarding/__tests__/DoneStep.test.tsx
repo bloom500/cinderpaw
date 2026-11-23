@@ -231,6 +231,19 @@ describe('the last card', () => {
     expect(useOnboarding.getState().active).toBe(false);
     expect(useOnboarding.getState().firstTask).toBe('Remind me in two minutes to take a stretch break');
   });
+
+  it('offers all eight teammates, none ticked, and hires only the ones picked', () => {
+    useModel.setState({ cloudModel: OPENAI });
+    useOnboarding.setState({ team: [] });
+    const hire = vi.spyOn(tauri.cinderpawAgent, 'coworkTeam').mockResolvedValue(undefined as never);
+    renderWizard();
+    const roles = /Finds facts|numbers|Sorts notes|Plans days|Checks work|Groups ideas|Writes messages|Sums up/;
+    expect(screen.getAllByRole('button', { pressed: false }).filter((b) => roles.test(b.textContent ?? ''))).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: /Scout/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Quill/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Start exploring/ }));
+    expect(hire.mock.calls).toEqual([['hire', 'scout'], ['hire', 'quill']]);
+  });
 });
 
 // Optional, nothing picked for them, and only while the install count is on:

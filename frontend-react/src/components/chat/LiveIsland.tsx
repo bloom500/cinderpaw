@@ -5,6 +5,7 @@ import { elapsedLabel } from './MessageChain';
 import { tauri } from '@/lib/tauri';
 import { islandFor } from '@/lib/teamFlow';
 import { priceLabel } from '@/lib/remembered';
+import { playUiSound } from '@/lib/uiSounds';
 import { useChat } from '@/stores/chat';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 
@@ -65,7 +66,7 @@ export function LiveIsland() {
   const [backUntil, setBackUntil] = useState(0);
   useEffect(() => {
     const off = () => setOffline(true);
-    const on = () => { setOffline(false); setBackUntil(Date.now() + BACK_ONLINE_MS); setNow(Date.now()); };
+    const on = () => { setOffline(false); setBackUntil(Date.now() + BACK_ONLINE_MS); setNow(Date.now()); void playUiSound('back-online'); };
     window.addEventListener('offline', off);
     window.addEventListener('online', on);
     return () => { window.removeEventListener('offline', off); window.removeEventListener('online', on); };

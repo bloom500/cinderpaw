@@ -20,6 +20,7 @@ import { cfgBool, cfgInt, cfgPath } from "./config.ts";
 import { runUnattended } from "./core/unattended.ts";
 import { coworkPayload, runtimeForRoster, visibleCoworkRows, withHumanReplies, type CoworkDesktopTurn } from "./cowork/runtime.ts";
 import { removeTeammate, teammateRepliesBrief } from "./tools/builtin/cowork.ts";
+import { STARTER_TEAM } from "./cowork/starter-team.ts";
 import { parseDoneWhenFromMessage } from "./cron/done-when.ts";
 import { sha256Canonical } from "./rsi/infra/hash-chain.ts";
 import { defaultJournalDir, journalFilename, verifyJournal } from "./rsi/infra/journal.ts";
@@ -1317,6 +1318,15 @@ export async function dispatchMessage(ctx: BootContext, msg: InboundMessage): Pr
           const target = coworkAgents.get((msg.toAgentId ?? "").trim());
           if (!target) error = "That teammate no longer exists.";
           else if (removeTeammate(coworkAgents, coworkMailbox, target.id).removed) removed = target.name;
+        } else if (msg.teamAction === "hire") {
+          // Onboarding's team card: only a starter id, never instructions or tools from the window.
+          const starter = STARTER_TEAM.find((s) => s.id === (msg.toAgentId ?? "").trim());
+          if (!starter) error = "That teammate is not on the starter list.";
+          else if (!coworkAgents.list().some((a) => a.name.toLowerCase() === starter.name.toLowerCase())) {
+            const { name, role, instructions, tools } = starter;
+            const made = ctx.coworkCreate.create({ name, role, instructions, tools });
+            if (!made.ok) error = made.content;
+          }
         } else if (msg.teamAction !== "list") {
           error = `Unknown team action "${String(msg.teamAction)}".`;
         }

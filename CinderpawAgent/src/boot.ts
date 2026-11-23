@@ -3095,6 +3095,8 @@ export async function boot(transportOverride?: Transport) {
     // a whole model turn to retype it, and lets it be paraphrased on the way.
     coworkMailbox,
     coworkAgents,
+    // Onboarding's team card hires through dispatch (`cowork_team_op` "hire").
+    coworkCreate,
     chatSpend,
     childRegistries,
     // The workspace panel reads through dispatch, not through the filesystem:

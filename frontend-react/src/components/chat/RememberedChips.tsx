@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ToolActivity } from '@/hooks/useLiveToolActivity';
 import { flowDrop } from '@/components/team/TeamFlow';
 import { rememberedFact } from '@/lib/remembered';
+import { playUiSound } from '@/lib/uiSounds';
 import { cn } from '@/lib/utils';
 
 /**
@@ -18,6 +19,7 @@ function Chip({ text, live }: { text: string; live: boolean }) {
     const t = window.setTimeout(() => {
       const cubby = document.querySelector('[data-teammate-avatar="cubby"]');
       if (dot.current && cubby) flowDrop(dot.current, cubby);
+      void playUiSound('remembered');
       setLanded(true);
     }, 700);
     return () => window.clearTimeout(t);

@@ -588,10 +588,12 @@ pub(crate) async fn cinderpaw_cowork_team(
     action: String,
     agent_id: Option<String>,
 ) -> Result<(), String> {
-    if action != "list" && action != "remove" {
+    // "hire" names a starter teammate by id (onboarding's team card); the engine owns its
+    // instructions and tools, so nothing else can come through here.
+    if action != "list" && action != "remove" && action != "hire" {
         return Err(format!("unknown team action: {action}"));
     }
-    if action == "remove" && agent_id.as_deref().map_or(true, |s| s.trim().is_empty()) {
+    if action != "list" && agent_id.as_deref().map_or(true, |s| s.trim().is_empty()) {
         return Err("no teammate selected".to_string());
     }
     let msg = serde_json::json!({

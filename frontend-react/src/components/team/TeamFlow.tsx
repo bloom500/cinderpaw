@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 import { newFlowEvents, newReports, type FlowEvent } from '@/lib/teamFlow';
+import { playUiSound } from '@/lib/uiSounds';
 
 /**
  * Teamwork you can see (Darius, 22 Nov, mockup docs/design/agent-handoff/index.html):
@@ -129,7 +130,8 @@ function play(line: SVGPathElement, event: FlowEvent) {
 
 export function TeamFlow() {
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // Reduced motion skips the drops, not the sounds: the ear still hears the handoff.
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const ns = 'http://www.w3.org/2000/svg';
     // The liquid look: blur, then a hard alpha cut, so drops that touch flow together.
     const defs = document.createElementNS(ns, 'svg');
@@ -150,7 +152,10 @@ export function TeamFlow() {
     const finished = new Set(start.filter((e) => e.status !== 'running').map((e) => e.id));
     const unsubscribe = useCoworkTranscript.subscribe((state, prev) => {
       if (state.exchanges === prev.exchanges) return;
-      for (const event of [...newFlowEvents(state.exchanges, seen), ...newReports(state.exchanges, finished)]) play(line, event);
+      for (const event of [...newFlowEvents(state.exchanges, seen), ...newReports(state.exchanges, finished)]) {
+        void playUiSound(event.type);
+        if (!still) play(line, event);
+      }
     });
     return () => { unsubscribe(); defs.remove(); lines.remove(); };
   }, []);

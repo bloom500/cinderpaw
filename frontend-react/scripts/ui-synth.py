@@ -101,6 +101,12 @@ def cues(T):
         ('notification', 'Notificare', -21, .08, lambda: S.place([(0, tone(81, T, .14, .85, .003), 1, -.08), (.13, tone(88, T, .3, .8, .003), 1, .08)])),
         ('cubby-wake', 'Cubby se trezește', -26, .05, lambda: S.place([(0, voice('cubby-wake-0'), 1, 0)])),
         ('cubby-sleep', 'Cubby adoarme', -30, .08, lambda: S.place([(0, voice('cubby-sleep-0'), 1, 0)])),
+        # Teamwork and status (22 Nov feedback tour): quieter than task-done, they happen while you work.
+        ('handoff', 'Cubby dă sarcina unui coleg', -31, .05, lambda: S.place([(0, pop(520, 1100, 980, .08, .7), 1, -.1), (.07, tone(85, T, .08, .55), 1, .1)])),
+        ('relay', 'Un coleg întreabă alt coleg', -33, .04, lambda: S.place([(0, pop(800, 1050, 950, .05, .55), 1, -.15), (.06, pop(900, 1200, 1100, .05, .55), 1, .15)])),
+        ('report', 'Colegul a răspuns', -28, .06, lambda: S.place([(0, tone(88, T, .07, .6), 1, .1), (.08, tone(85, T, .14, .7), 1, -.05)])),
+        ('remembered', 'Cubby a ținut minte', -32, .08, lambda: S.place([(0, tone(93, 'bubble', .09, .5), 1, 0), (.05, tone(100, 'bubble', .06, .25), .5, .1)])),
+        ('back-online', 'Internetul a revenit', -30, .05, lambda: S.place([(0, tone(76, 'bubble', .06, .55), 1, -.05), (.09, tone(81, 'bubble', .12, .65), 1, .05)])),
         ('audio-logo', 'Semnătura Cinderpaw', -19, .12, lambda: S.place([(0, tone(81, T, .1, .8), 1, -.1), (.12, tone(88, T, .12, .85), 1, .1), (.36, tone(85, T, .45, .9), 1, 0), (.36, tone(69, 'bubble', .5, .5), .6, 0), (.37, tone(76, 'bubble', .45, .35), .4, 0)])),
     ]
 

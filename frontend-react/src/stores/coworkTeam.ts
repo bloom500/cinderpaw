@@ -24,18 +24,22 @@ interface CoworkTeamStore {
   removed: string | null;
   refresh: () => Promise<void>;
   remove: (agentId: string) => Promise<void>;
+  /** Onboarding's team card: make one starter teammate by id. False when the engine refused. */
+  hire: (starterId: string) => Promise<boolean>;
   receive: (e: { roster: CoworkTeammate[]; removed?: string; error?: string }) => void;
 }
 
 export const useCoworkTeam = create<CoworkTeamStore>()((set) => {
-  const send = async (action: 'list' | 'remove', agentId?: string) => {
+  const send = async (action: 'list' | 'remove' | 'hire', agentId?: string) => {
     set({ busy: true, error: null, removed: null });
     try {
       await tauri.cinderpawAgent.coworkTeam(action, agentId);
+      return true;
     } catch (err) {
       // The engine is not running or refused the request: say so, rather than
       // leave a list that silently never loads.
       set({ busy: false, error: err instanceof Error ? err.message : String(err) });
+      return false;
     }
   };
   return {
@@ -44,8 +48,9 @@ export const useCoworkTeam = create<CoworkTeamStore>()((set) => {
     busy: false,
     error: null,
     removed: null,
-    refresh: () => send('list'),
-    remove: (agentId) => send('remove', agentId),
+    refresh: async () => { await send('list'); },
+    remove: async (agentId) => { await send('remove', agentId); },
+    hire: (starterId) => send('hire', starterId),
     receive: (e) =>
       set({ roster: e.roster, loaded: true, busy: false, error: e.error ?? null, removed: e.removed ?? null }),
   };
