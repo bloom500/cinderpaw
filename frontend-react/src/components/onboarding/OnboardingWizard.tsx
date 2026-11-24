@@ -309,7 +309,8 @@ function WelcomeStep() {
 }
 
 /**
- * Cubby and Atlas read a school trip note together. A webview starts a video on its
+ * A bakery owner asks for a holiday menu; Cubby hands it to Quill and Rook, then the whole
+ * team (videos/onboarding-team/src/team-at-work.tsx). A webview starts a video on its
  * own only when it is muted. Turning on sound plays the clip from the start.
  * With reduced motion nothing plays until asked.
  * WebM first (Linux webviews ship VP9 more often than H.264), MP4 for the rest,
@@ -379,7 +380,7 @@ function TeamFilm() {
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
         onClick={still ? undefined : togglePause}
-        aria-label="Cubby and Atlas read a school trip note. Pack water, lunch and a raincoat. Meet at school at 8:30 and leave at 9. Then meet eight teammates and see examples of jobs you can give them."
+        aria-label="A bakery owner asks Cubby to add the holiday menu to the website and write a post about it. Cubby gives the post to Quill and the website to Rook. Rook builds a preview of the menu page, Quill writes the post, and Cubby brings back the answer. Then meet the whole team: Quill writes your posts, Echo answers customers, Rook does the website and SEO, Moss books appointments, Tally tracks your money, Scout researches for you, Loom makes posters, and Pip reads contracts."
       >
         <source src={filmWebm} type="video/webm" />
         <source src={filmMp4} type="video/mp4" />
