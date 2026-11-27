@@ -48,7 +48,7 @@ const PREVIEWABLE = new Set<Artifact["kind"]>(["app", "html"]);
 const ERROR_RELAY = `<script>(function(){
 var box,show=function(m){if(!document.body){addEventListener("DOMContentLoaded",function(){show(m)});return}
 if(!box){box=document.createElement("div");box.setAttribute("role","alert");box.style.cssText="position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#b42318;color:#fff;font:13px/1.4 system-ui,sans-serif;padding:8px 12px;white-space:pre-wrap";document.body.appendChild(box)}
-box.textContent+=(box.textContent?"\\n":"")+m};
+box.textContent+=(box.textContent?"\\n":"Cinderpaw preview error: ")+m};
 var send=function(m){m=String(m).slice(0,500);if(parent===window){show(m);return}try{parent.postMessage({"cinderpaw-preview-error":m},"*")}catch(e){}};
 addEventListener("error",function(e){send((e.message||"Error")+(e.lineno?" (line "+e.lineno+")":""))});
 addEventListener("unhandledrejection",function(e){send("Unhandled promise: "+(e.reason&&e.reason.message||e.reason))});
