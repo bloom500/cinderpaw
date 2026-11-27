@@ -284,6 +284,8 @@ export class CoworkApprovalService {
   readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Request id -> the chat it belongs to, from request until its verdict. */
   readonly #threads = new Map<string, string>();
+  /** Request id -> what the person wrote instead of a plain yes or no, until the gate reads it. */
+  readonly #notes = new Map<string, string>();
 
   constructor(deps: CoworkApprovalServiceDeps) {
     this.#deps = deps;
@@ -340,11 +342,17 @@ export class CoworkApprovalService {
       this.#timers.set(approval.id, timer);
     });
 
+    const note = this.#notes.get(approval.id);
+    this.#notes.delete(approval.id);
     if (decision === "approved") return { block: false };
     return {
       block: true,
-      reason:
-        decision === "denied"
+      // The person's own words, when they wrote something instead of a plain no (27 Nov: "I should be
+      // able to write anything, maybe I want something different, without a new request").
+      reason: note
+        ? `the user did not allow this ${cls.approvalClass} action and wrote instead: "${note}". ` +
+          "Do what they ask, in this same task; ask again only for a step that needs their yes."
+        : decision === "denied"
           ? `the user denied this ${cls.approvalClass} action`
           : `the ${cls.approvalClass} action expired without a user answer`,
     };
@@ -380,11 +388,12 @@ export class CoworkApprovalService {
     return out;
   }
 
-  resolveExternal(id: string, approve: boolean): boolean {
+  resolveExternal(id: string, approve: boolean, note?: string): boolean {
     const approval = this.#deps.approvals.get(id);
     if (!approval) return false;
     const status: Decision = approve ? "approved" : "denied";
     if (!this.#deps.approvals.resolve(id, status)) return false;
+    if (!approve && note?.trim()) this.#notes.set(id, note.trim());
     const waiter = this.#waiters.get(id);
     if (waiter) {
       this.#waiters.delete(id);

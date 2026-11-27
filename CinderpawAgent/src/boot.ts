@@ -152,6 +152,7 @@ import {
   CoworkApprovalRepo,
   CoworkApprovalService,
 } from "./cowork/approval.ts";
+import { PhoneApprovals } from "./cowork/phone-approvals.ts";
 import { TauriTransport } from "./transports/tauri.ts";
 import { ConnectorManager, setReplyTail } from "./transports/connectors.ts";
 // Imported for the side effect: loading the barrel runs every transport's
@@ -2033,10 +2034,20 @@ export async function boot(transportOverride?: Transport) {
   // the shared hook registry: it passes every non-cowork session through
   // untouched and every unclassifiable call through, so with zero cowork
   // agents this is a no-op for the whole product.
+  // A teammate's request for a yes also goes to the phone while a messenger is connected, and a bare
+  // YES, NO or anything else there answers it: on the desktop alone it was refused after 5 minutes while the person
+  // was away (27 Nov). Quiet hours stay quiet; the desktop dock still shows every request.
+  const phoneApprovals = new PhoneApprovals({
+    send: (text) => (notifyOwner && !quietHour(Date.now()) ? notifyOwner(text) : null),
+    resolve: (id, approve, note) => coworkApprovalService.resolveExternal(id, approve, note),
+  });
   const coworkApprovalService = new CoworkApprovalService({
     approvals: new CoworkApprovalRepo(db.raw),
     agents: coworkAgents,
-    emitEvent: (event) => transport.send(event),
+    emitEvent: (event) => {
+      transport.send(event);
+      phoneApprovals.onEvent(event);
+    },
     timeoutMs: Number(readEnv("CINDERPAW_CRON_JOB_TIMEOUT_MS") ?? 5 * 60_000),
     // Called only while a teammate's turn is running, long after boot has
     // declared the runtime below.
@@ -2794,6 +2805,12 @@ export async function boot(transportOverride?: Transport) {
   phoneOffers = offers;
   setReplyTail((sessionId) => offers.tail(sessionId));
   connectors.askRouter.setAnswers((sessionId, text) => {
+    // The owner's answer (yes, no, or what to do instead) to a teammate's request sent to this phone.
+    const verdict = connectors.isOwnerSession(sessionId) ? phoneApprovals.answer(text) : null;
+    if (verdict !== null) {
+      void connectors.askRouter.notify(sessionId, verdict);
+      return true;
+    }
     const confirm = offers.answer(sessionId, text);
     if (confirm !== null) {
       void Promise.resolve(confirm).then((reply) => connectors.askRouter.notify(sessionId, reply));

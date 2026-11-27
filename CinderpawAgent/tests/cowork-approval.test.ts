@@ -208,6 +208,26 @@ describe("CoworkApprovalService.gate", () => {
     }
   });
 
+  test("a refusal can carry what the person wants instead, word for word", async () => {
+    // 27 Nov, Darius: on the phone he must be able to write anything, e.g. ask for something
+    // different without a new request. The teammate reads it in the blocked call, in the same turn.
+    const { service, events, close } = makeService();
+    try {
+      const pending = service.gate({
+        tool: "http_request",
+        args: { method: "POST", url: "https://api.example.com/send" },
+        sessionId: "cowork:abc",
+      });
+      service.resolveExternal(requestedId(events), false, "Schimba intai titlul in Oferta de iarna");
+      const result = await pending;
+      expect(result.block).toBe(true);
+      expect(result.block && result.reason).toContain("Schimba intai titlul in Oferta de iarna");
+      expect(result.block && result.reason).toContain("instead");
+    } finally {
+      close();
+    }
+  });
+
   test("expiry fails CLOSED — never approves itself", async () => {
     const { service, approvals, events, close } = makeService({ timeoutMs: 15 });
     try {
