@@ -57,6 +57,7 @@ import {
   PDF_MAX_BYTES,
 } from "../../artifacts/pdf.ts";
 import { docxReplace, docxText, isDocx } from "../../artifacts/docx.ts";
+import { readScan } from "../../artifacts/scan-ocr.ts";
 import { ArtifactExporter, EXPORT_FORMATS, artifactFile, isExportAs } from "../../artifacts/export.ts";
 import type { ArtifactPreviewServer } from "../../artifacts/preview.ts";
 import { openInBrowser } from "../../egress/mcp-oauth.ts";
@@ -460,9 +461,16 @@ export function createArtifactReadTool(deps: ArtifactToolDeps): Tool {
         if (bytes === null) {
           return { ok: false, error: "not_found", content: `Artifact ${id} has no version ${String(version)}.` };
         }
-        const text = await pdfText(bytes);
+        let text = await pdfText(bytes);
+        if (!text) {
+          // A scan: read its page images on this computer (artifacts/scan-ocr.ts).
+          const scan = await readScan(bytes);
+          text = "text" in scan
+            ? `(Scanned PDF, read by OCR on this computer: a few letters may be wrong.)\n${scan.text}`
+            : `(This PDF has no extractable text: it is likely a scan, and ${scan.error}.)`;
+        }
         const fields = await pdfFields(bytes).catch(() => []);
-        const parts = [text || "(This PDF has no extractable text: it may be a scan.)"];
+        const parts = [text];
         if (fields.length > 0) {
           parts.push(
             "Form fields (fill with artifact_edit `fields`):\n" +
