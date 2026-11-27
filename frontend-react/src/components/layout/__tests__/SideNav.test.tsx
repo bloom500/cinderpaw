@@ -173,6 +173,8 @@ describe('SideNav', () => {
       const user = userEvent.setup();
       const picker = () => screen.getByRole('combobox', { name: 'Add a chat panel' });
       const atlas = within(screen.getByRole('region', { name: 'Chat with Atlas' }));
+      // The picker's row leaves room for the window controls fixed in the top-right corner.
+      expect(picker().parentElement!.className).toContain('pr-[136px]');
       await user.type(atlas.getByRole('textbox'), 'Atlas draft');
       for (const id of ['bolt', 'scout', 'pip']) await user.selectOptions(picker(), id);
       expect(screen.getAllByRole('region', { name: /^Chat with / })).toHaveLength(4);
