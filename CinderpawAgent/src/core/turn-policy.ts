@@ -55,7 +55,9 @@ export function turnPolicy(userText: string, allowScheduling = true): TurnPolicy
     return /\bremind me (?:to|in|at|on|tomorrow|tonight|every)\b/.test(t)
       || word("(?:amintește|aminteste)-?mi (?:să|sa|peste|mâine|maine|la|în fiecare|in fiecare)").test(t)
       || /\bin (?:\d+(?:\.\d+)?|one|two|three|five|ten|fifteen|twenty|thirty|an?|half an?) (?:minutes?|mins?|hours?|days?|weeks?)\b/.test(t)
-      || word("peste \\d+ (?:de )?(?:minute|minut|ore|oră|ora|zile|zi)").test(t)
+      // "în 14 zile" is the Romanian "in 14 days" above; without it the same
+      // sentence became a reminder in English and nothing in Romanian.
+      || word("(?:peste|în|in) \\d+ (?:de )?(?:minute|minut|ore|oră|ora|zile|zi|săptămâni|saptamani)").test(t)
       || /^(?:every|each) (?:day|morning|evening|night|week|weekday|month|hour|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(t)
       || word("^(?:în|in) fiecare (?:zi|dimineață|dimineata|seară|seara|săptămână|saptamana|lună|luna|oră|ora|luni|marți|marti|miercuri|joi|vineri|sâmbătă|sambata|duminică|duminica)").test(t)
       || /^(?:at|la) \d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*,/.test(t)
@@ -63,8 +65,10 @@ export function turnPolicy(userText: string, allowScheduling = true): TurnPolicy
   };
   // Writing code that runs on a schedule is work for now, not a schedule.
   const buildsCode = /\b(?:script|code|program|function|app|bot|regex|cron job)\b/.test(positive);
-  const informational = /^\s*(?:what|why|how|which|who|where|when|explain|describe)\b/.test(positive)
-    && !/\b(?:remind me|notify me when)\b/.test(positive);
+  const informational = (/^\s*(?:what|why|how|which|who|where|when|explain|describe)\b/.test(positive)
+    || word("^\\s*(?:ce|de ce|cum|care|cine|unde|când|cand|cât|cat|câte|cate|explică|explica)").test(positive))
+    && !/\b(?:remind me|notify me when)\b/.test(positive)
+    && !word("(?:amintește|aminteste)-?mi").test(positive);
   const scheduled = !informational && !buildsCode && timed(positive);
   // Explicitly mixed requests retain their immediate work. The schedule-only
   // execution gate is intentionally not used for these turns.

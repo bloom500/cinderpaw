@@ -336,7 +336,7 @@ export class SemanticMemory {
     const rows = this.#db
       .query<HistRow, [number, number]>(
         `SELECT * FROM semantic_history
-         WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?2)
+         WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?2) AND value <> ''
          ORDER BY valid_from DESC`,
       )
       .all(ts, ts);
@@ -453,11 +453,20 @@ export class SemanticMemory {
     const storedKey = scopedKey(scope, key.trim().toLowerCase());
     this.#db.transaction(() => {
       this.#db.query("DELETE FROM semantic WHERE key = ?").run(storedKey);
-      // Forgetting closes the version rather than erasing it: "as of last
-      // week" is still allowed to know what the user has since withdrawn.
+      // "Forget" means every value the fact ever held, not only the current
+      // one: a person who asks to forget a debt must not find it in "as of
+      // last month". One empty row stays, spanning the fact's old lifetime, so
+      // `forgottenSince` still tells the Reflector not to mine it back and
+      // `closedAt` still labels a stale leaf. A replaced value is NOT erased;
+      // only an explicit forget is.
+      const first = this.#db
+        .query<{ from: number | null }, [string]>("SELECT MIN(valid_from) AS \"from\" FROM semantic_history WHERE key = ?")
+        .get(storedKey);
+      this.#db.query("DELETE FROM semantic_history WHERE key = ?").run(storedKey);
+      const now = Date.now();
       this.#db
-        .query("UPDATE semantic_history SET valid_to = ? WHERE key = ? AND valid_to IS NULL")
-        .run(Date.now(), storedKey);
+        .query("INSERT INTO semantic_history (key, value, category, valid_from, valid_to) VALUES (?, '', 'fact', ?, ?)")
+        .run(storedKey, first?.from ?? now, now);
     })();
   }
 
