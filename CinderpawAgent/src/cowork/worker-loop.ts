@@ -29,6 +29,8 @@ export interface CoworkTurnOutcome {
   output: string;
   stopped?: boolean;
   forwardedId?: string;
+  /** The person's request this answer finishes, when it is a follow-up for them. */
+  forPerson?: string;
 }
 
 export interface CoworkWorkerDeps {
@@ -104,6 +106,7 @@ export class CoworkWorkerLoop {
           output: outcome.output,
           stopped: outcome.stopped,
           forwardedId: outcome.forwardedId,
+          ...(outcome.forPerson ? { forPerson: outcome.forPerson } : {}),
         });
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);

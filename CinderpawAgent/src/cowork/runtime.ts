@@ -107,6 +107,12 @@ interface HopPayload {
   replaces?: string[];
   replyTo?: string;
   desktop?: CoworkDesktopTurn;
+  /** The person's message that started this chain of teammate messages. */
+  origin?: string;
+  /** Set on a teammate's answer: the id of the question it answers. */
+  answers?: string;
+  /** On a row for the person: the request this follow-up finishes. */
+  followUpOf?: string;
 }
 
 /** What a stored answer to the person carries besides the hop count. */
@@ -176,7 +182,7 @@ export class CoworkRuntime {
   readonly #controllers = new Map<string, AbortController>();
   readonly #activeMessages = new Map<string, string>();
   /** Teammate id -> the thread of the message or handoff it is working on. */
-  readonly #turns = new Map<string, { threadId: string | null; hops: number; contacted: Set<string> }>();
+  readonly #turns = new Map<string, { threadId: string | null; hops: number; contacted: Set<string>; origin?: string }>();
   #running = false;
 
   constructor(deps: CoworkRuntimeDeps) {
@@ -333,6 +339,7 @@ export class CoworkRuntime {
     return {
       threadId: turn.threadId ?? this.sessionIdFor(agentId),
       hops: turn.hops + 1,
+      origin: turn.origin,
       allowed: turn.hops < this.#maxReplyHops && turn.contacted.size < 2 && !turn.contacted.has(recipientId),
       record: () => turn.contacted.add(recipientId),
     };
@@ -357,17 +364,21 @@ export class CoworkRuntime {
     );
   }
 
-  async #onMessage(msg: CoworkMessage): Promise<{ ok: boolean; output: string; stopped?: boolean; forwardedId?: string }> {
+  async #onMessage(msg: CoworkMessage): Promise<{ ok: boolean; output: string; stopped?: boolean; forwardedId?: string; forPerson?: string }> {
     const receiver = this.#deps.agents.get(msg.toAgentId);
     if (!receiver) return { ok: false, output: `unknown cowork agent ${msg.toAgentId}` };
     const hops = readHops(msg.payloadJson);
-    let prompt = this.#composeMessagePrompt(receiver, msg, hops);
+    const payload = coworkPayload(msg);
+    const origin = msg.fromAgentId === HUMAN ? msg.id : payload.origin;
+    // A helper answering this teammate's own question, inside a chain the person started.
+    const followUp = msg.fromAgentId !== HUMAN && !!payload.answers && !!origin;
+    let prompt = this.#composeMessagePrompt(receiver, msg, hops, followUp);
     const receipt: TurnReceipt = { tools: [] };
     const controller = new AbortController();
     this.#controllers.set(receiver.id, controller);
     this.#activeMessages.set(receiver.id, msg.id);
     let turn: Awaited<ReturnType<CoworkTurnRunner>>;
-    this.#turns.set(receiver.id, { threadId: msg.threadId, hops, contacted: new Set() });
+    this.#turns.set(receiver.id, { threadId: msg.threadId, hops, contacted: new Set(), origin });
     try {
       let desktop: CoworkDesktopTurn | undefined;
       if (msg.fromAgentId === HUMAN && msg.threadId === this.sessionIdFor(receiver.id)) {
@@ -422,7 +433,16 @@ export class CoworkRuntime {
       return { ok: !!turn.stopped, output: reason, stopped: turn.stopped };
     }
     this.#keepForHuman(receiver, msg, hops, turn.text, false);
-    const forwardedId = await this.#maybeReply(receiver, msg, turn.text, hops);
+    if (followUp) {
+      // The finished answer is for the person who started the chain. Mailed back to the helper,
+      // it reached nobody and cost the helper one more turn (27 Nov). The text lives on the
+      // person's row only, so a reopened chat does not show it twice.
+      this.#deps.mailbox.send({ fromAgentId: receiver.id, toAgentId: HUMAN, threadId: msg.threadId, body: turn.text,
+        payloadJson: JSON.stringify({ coworkHops: hops, followUpOf: origin } satisfies HopPayload) });
+      this.#deps.mailbox.saveTurnResult(msg.id, receipt);
+      return { ok: true, output: turn.text, forPerson: origin };
+    }
+    const forwardedId = await this.#maybeReply(receiver, msg, turn.text, hops, origin);
     this.#deps.mailbox.saveTurnResult(msg.id, { ...receipt, text: turn.text, forwardedId });
     return { ok: true, output: turn.text, forwardedId };
   }
@@ -503,6 +523,7 @@ export class CoworkRuntime {
     msg: CoworkMessage,
     answer: string,
     hops: number,
+    origin?: string,
   ): Promise<string | undefined> {
     // The human's answer is stored by #keepForHuman; it never loops back.
     if (msg.fromAgentId === HUMAN) return;
@@ -517,20 +538,23 @@ export class CoworkRuntime {
       toAgentId: msg.fromAgentId,
       threadId: msg.threadId,
       body: answer,
-      payloadJson: JSON.stringify({ coworkHops: hops + 1 } satisfies HopPayload),
+      payloadJson: JSON.stringify({ coworkHops: hops + 1, answers: msg.id, ...(origin ? { origin } : {}) } satisfies HopPayload),
     }).id;
   }
 
-  #composeMessagePrompt(agent: CoworkAgent, msg: CoworkMessage, hops: number): string {
+  #composeMessagePrompt(agent: CoworkAgent, msg: CoworkMessage, hops: number, followUp = false): string {
     const hopNote =
       hops > 0 ? `\n(This thread is ${hops} exchange${hops > 1 ? "s" : ""} deep; wrap up rather than extending it.)` : "";
+    const from = this.#deps.agents.get(msg.fromAgentId)?.name ?? msg.fromAgentId;
     return (
       `You are "${agent.name}"${agent.role ? `, role: ${agent.role}` : ""}. ` +
       `${agent.instructions}\n${this.#teamContext(agent.id)}\n` +
       (msg.fromAgentId === "human"
-        ? `The user writes:\n`
-        : `A teammate (${msg.fromAgentId}) writes:\n`) +
-      `${msg.body}${hopNote}`
+        ? `The user writes:\n${msg.body}${hopNote}`
+        : followUp
+          ? `${from} answered the question you asked them:\n${msg.body}\n\n` +
+            "Your reply goes to the person who asked you: give them the finished answer, and say what came from " + from + "."
+          : `A teammate (${from}) writes:\n${msg.body}${hopNote}`)
     );
   }
 

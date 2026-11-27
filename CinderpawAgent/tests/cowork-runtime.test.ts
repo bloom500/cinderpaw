@@ -123,7 +123,7 @@ describe("CoworkRuntime", () => {
     try {
       const a = agents.upsert({ name: "Alice" });
       const b = agents.upsert({ name: "Bob" });
-      mailbox.send({ fromAgentId: a.id, toAgentId: b.id, body: "ping", threadId: "t1" });
+      const ping = mailbox.send({ fromAgentId: a.id, toAgentId: b.id, body: "ping", threadId: "t1" });
 
       await runtime.tick();
       const replies = mailbox.inbox(a.id);
@@ -131,9 +131,47 @@ describe("CoworkRuntime", () => {
       expect(replies[0].fromAgentId).toBe(b.id);
       expect(replies[0].threadId).toBe("t1");
       expect(replies[0].body).toBe("answer from Bob");
-      expect(JSON.parse(replies[0].payloadJson ?? "{}")).toEqual({ coworkHops: 1 });
+      // `answers` marks it as the answer to Alice's question, so her follow-up is not mailed back to Bob.
+      expect(JSON.parse(replies[0].payloadJson ?? "{}")).toEqual({ coworkHops: 1, answers: ping.id });
     } finally {
       close();
+    }
+  });
+
+  test("a teammate's follow-up to a helper's answer goes to the person who asked, not back to the helper", async () => {
+    // 27 Nov: the person asked Atlas, Atlas asked Bolt. Atlas's final summary was mailed to BOLT, never stored
+    // for the person, and Bolt spent one more turn answering it.
+    const turns: string[] = [];
+    const prompts: string[] = [];
+    const h = makeRuntime({
+      runTurn: async (agent, prompt) => {
+        turns.push(agent.name);
+        prompts.push(prompt);
+        if (agent.name === "Atlas" && prompt.includes("The user writes")) {
+          const out = h.runtime.outgoing(agent.id, "bolt")!;
+          h.mailbox.send({ fromAgentId: agent.id, toAgentId: "bolt", threadId: out.threadId, body: "Bolt, find the price",
+            payloadJson: JSON.stringify({ coworkHops: out.hops, origin: out.origin }) });
+          out.record();
+          return { text: "I asked Bolt, I will come back to you.", finished: true };
+        }
+        return { text: agent.name === "Bolt" ? "It costs 40 lei." : "X costs 40 lei, Bolt checked.", finished: true };
+      },
+    });
+    try {
+      h.agents.upsert({ id: "atlas", name: "Atlas" });
+      h.agents.upsert({ id: "bolt", name: "Bolt" });
+      const asked = h.mailbox.send({ fromAgentId: HUMAN, toAgentId: "atlas", threadId: "cowork:atlas", body: "What does X cost?" });
+      for (let i = 0; i < 5; i++) await h.runtime.tick();
+
+      expect(turns).toEqual(["Atlas", "Bolt", "Atlas"]);
+      expect(prompts[2]).toContain("goes to the person who asked you");
+      const forPerson = h.mailbox.inbox(HUMAN).map((r) => [r.body, coworkPayload(r)]);
+      expect(forPerson).toContainEqual(["X costs 40 lei, Bolt checked.", expect.objectContaining({ followUpOf: asked.id })]);
+      expect(h.mailbox.inbox("bolt").map((r) => r.body)).toEqual(["Bolt, find the price"]);
+      const done = h.events.filter((e) => e.type === "cowork_event" && e.eventType === "message_processed" && e.agentId === "atlas");
+      expect(done.at(-1)).toMatchObject({ data: { forPerson: asked.id } });
+    } finally {
+      h.close();
     }
   });
 

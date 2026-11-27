@@ -2072,7 +2072,11 @@ export async function boot(transportOverride?: Transport) {
       transport.send(event);
       if (event.type !== "cowork_event" || !event.threadId || typeof event.data?.messageId !== "string" ||
           (event.eventType !== "message_processed" && event.eventType !== "message_rejected")) return;
-      const row = coworkMailbox.get(event.data.messageId);
+      const processed = coworkMailbox.get(event.data.messageId);
+      // A follow-up (a teammate finishing on a helper's answer) is delivered as the answer
+      // to the person's own request; before 27 Nov it went to the helper and reached nobody.
+      const row = processed?.fromAgentId === "human" ? processed
+        : typeof event.data.forPerson === "string" ? coworkMailbox.get(event.data.forPerson) : undefined;
       if (row?.fromAgentId !== "human" || event.data.stopped) return;
       const speaker = coworkAgents.get(event.agentId);
       if (!speaker) return;
@@ -2086,7 +2090,8 @@ export async function boot(transportOverride?: Transport) {
       } else if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(event.threadId) && !quietHour(Date.now())) {
         // A desktop delegation finished while the owner was away. Its answer already lives
         // in the mailbox. Use the same one-channel delivery as a requested scheduled task.
-        void nudges.route({ kind: "task", sourceId: row.id, sessionId: `cowork:${speaker.id}`, userRequested: true }, {
+        // Keyed by the message just answered: a follow-up must not be deduped against the first reply.
+        void nudges.route({ kind: "task", sourceId: event.data.messageId, sessionId: `cowork:${speaker.id}`, userRequested: true }, {
           phone: cfgBool("CINDERPAW_TASKS_TO_PHONE") ? () => connectors.notifyOwner(teamMessage(speaker, body)) : null,
           desktop: (rang) => { if (!rang) transport.send({ type: "proactive", ownerAgentId: speaker.id, content: body }); },
         }).catch((err) => log(`cowork: delivery failed: ${String(err)}`));
