@@ -129,7 +129,9 @@ export function TeammateChatPage() {
 
   return <div className="flex h-full min-h-0 flex-col">
     {(choices.length > 0 && canAdd || teamContext) && (
-      <div className="flex shrink-0 items-center justify-end gap-2 px-4 py-2">
+      // pr clears the window controls (fixed top-right, 3 x 40px), as ChatHeader does:
+      // the panel picker sat under Minimize/Maximize/Close (27 Nov).
+      <div className="flex shrink-0 items-center justify-end gap-2 pl-4 pr-[136px] py-2">
         {choices.length > 0 && canAdd && <select aria-label="Add a chat panel" value=""
           className="rounded-lg border border-border-default bg-bg-surface px-2 py-1.5 text-sm text-text-primary"
           onChange={(event) => updatePanels([...extra.map((agent) => agent.id), event.target.value])}>
