@@ -88,6 +88,19 @@ describe("SemanticMemory.closedAt — the label recall puts on a fact leaf", () 
     expect(sem.closedAt("city", 350)).toBeNull();
   });
 
+  it("forgetting erases every past value, not just the current one", () => {
+    const sem = mem();
+    sem.upsert("tax_due", "14 noiembrie", "", "fact", 100);
+    sem.upsert("tax_due", "28 noiembrie", "", "fact", 200);
+    sem.delete("tax_due");
+    const values = sem.history("tax_due").map((v) => v.value);
+    expect(values.some((v) => v.includes("noiembrie"))).toBe(false);
+    expect(sem.asOf(150)).toEqual([]);
+    expect(sem.asOf(250)).toEqual([]);
+    // The Reflector still learns the key was forgotten, so it is not re-mined.
+    expect(sem.forgottenSince(150)).toEqual(["tax_due"]);
+  });
+
   it("a forgotten fact is closed at the forgetting; an unknown key is null", () => {
     const sem = mem();
     sem.upsert("city", "Paris", "", "fact", 100);
