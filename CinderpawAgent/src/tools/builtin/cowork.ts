@@ -214,7 +214,8 @@ export function createCoworkSendTool(agents: CoworkAgentRepo, mailbox: CoworkMai
         toAgentId: target.id,
         threadId,
         body,
-        payloadJson: JSON.stringify({ coworkHops: hops }),
+        // origin: the person's request this chain serves, so the helper's answer finds its way back to them.
+        payloadJson: JSON.stringify({ coworkHops: hops, ...(outgoing?.origin ? { origin: outgoing.origin } : {}) }),
       });
       outgoing?.record();
       return {
