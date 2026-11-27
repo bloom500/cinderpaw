@@ -14,6 +14,16 @@ declare module "*.png" {
   export default path;
 }
 
+/** The file loader again, for the scan reader's WebAssembly (artifacts/scan-ocr.ts). */
+declare module "*.wasm" {
+  const path: string;
+  export default path;
+}
+declare module "*/ort-wasm-simd-threaded.mjs" {
+  const path: string;
+  export default path;
+}
+
 /** Bun's text loader: a `.lock` import is the file's text. */
 declare module "*.lock" {
   const text: string;

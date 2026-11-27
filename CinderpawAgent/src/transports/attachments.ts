@@ -23,6 +23,7 @@
  * describes the file.
  */
 
+import { MAX_SCAN_PAGES, readScan } from "../artifacts/scan-ocr.ts";
 import { cfgInt } from "../config.ts";
 import { isBlockedHost } from "../egress/egress-proxy.ts";
 
@@ -151,15 +152,14 @@ function clip(text: string, name: string): string {
  * `unpdf` is imported lazily: it carries a pdf.js build, and the overwhelming
  * majority of messages have no PDF in them. No reason to pay for it at boot.
  *
- * ponytail: text layer only, no OCR. A scanned page has no text layer and comes
- * back empty — reported honestly rather than silently answered from nothing.
- * Upgrade path if that starts mattering: rasterize the pages and send them down
- * the image path, which already works.
+ * Text layer only. A scanned page has no text layer and comes back empty; the
+ * caller then reads it with OCR (artifacts/scan-ocr.ts).
  */
 async function pdfText(bytes: Uint8Array): Promise<{ text: string; pages: number } | null> {
   try {
     const { extractText, getDocumentProxy } = await import("unpdf");
-    const doc = await getDocumentProxy(bytes);
+    // A copy: pdf.js detaches the buffer it is given, and the scan reader needs the bytes after it.
+    const doc = await getDocumentProxy(new Uint8Array(bytes));
     const { totalPages, text } = await extractText(doc, { mergePages: true });
     const merged = (Array.isArray(text) ? text.join("\n") : text).trim();
     return merged ? { text: merged, pages: totalPages } : null;
@@ -227,9 +227,22 @@ export async function readAttachments(
       if (kind === "pdf") {
         const extracted = await pdfText(bytes);
         if (!extracted) {
+          // A scan: read its page images on this computer (artifacts/scan-ocr.ts).
+          const scan = await readScan(bytes);
+          if ("text" in scan) {
+            blocks.push(
+              `=== Attachment: ${a.name} (scanned PDF, ${scan.pages} page${scan.pages === 1 ? "" : "s"}` +
+                `${scan.pages === MAX_SCAN_PAGES ? ", only the first pages read" : ""}; ` +
+                "read by OCR on this computer, so a few letters may be wrong) ===\n" +
+                clip(scan.text, a.name) +
+                `\n=== end of ${a.name} ===`,
+            );
+            continue;
+          }
+          log(`attachments: scan not read: ${a.name}: ${scan.error}`);
           blocks.push(
             `[Attachment "${a.name}" is a PDF with no extractable text — most likely a scan or ` +
-              "images of pages. Tell the user that, and that sending the pages as images works.]",
+              `images of pages — and ${scan.error}. Tell the user that, and that sending the pages as images works.]`,
           );
           continue;
         }
