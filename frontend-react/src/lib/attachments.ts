@@ -41,6 +41,9 @@ export async function attachmentFromPath(path: string): Promise<AttachedFile> {
   }
   try {
     const content = await invoke<string>('extract_file_text', { path });
+    // A scan has no text layer: the extractor returns "" without an error. An empty [File] block
+    // told the agent nothing; by its path, the agent's read_file reads the scan with OCR (27 Nov).
+    if (!content.trim()) return { name, path, content: null, kind: 'binary' };
     return { name, path, content };
   } catch (err) {
     // No extractable text (true binary) or extraction failed: attach as a
