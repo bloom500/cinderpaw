@@ -181,6 +181,28 @@ describe("read_file states the line count instead of leaving it to be guessed", 
     }
   });
 
+  it("reads a PDF's words instead of refusing it as binary", async () => {
+    // 27 Nov: Pip "reads contracts" with read_file, which refused every PDF as a binary file.
+    const content = "BT /F1 12 Tf 20 100 Td (Contract: plata in 14 zile) Tj ET";
+    const pdf = [
+      "%PDF-1.4", "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj", "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+      "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj",
+      `4 0 obj<</Length ${content.length}>>stream`, content, "endstream endobj",
+      "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj", "trailer<</Root 1 0 R/Size 6>>", "%%EOF",
+    ].join("\n");
+    const f = join(tmp, "contract.pdf");
+    writeFileSync(f, Buffer.concat([Buffer.from(pdf), Buffer.from([0, 0, 0])]));
+    const { ctx, cleanup } = makeCtx([tmp]);
+    try {
+      const r = await createReadFileTool([tmp]).execute({ path: f }, ctx);
+      expect(r.ok).toBe(true);
+      expect(r.content).toContain("Contract: plata in 14 zile");
+      expect(r.content).toContain("PDF");
+    } finally {
+      cleanup();
+    }
+  });
+
   it("refuses an oversized image with the size in the message", async () => {
     // Providers reject past ~5 MB anyway. A refusal that names the number is
     // something the agent can act on: crop it, resize it, read the smaller one.

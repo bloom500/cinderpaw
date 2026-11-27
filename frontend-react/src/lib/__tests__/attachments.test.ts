@@ -25,6 +25,14 @@ describe('a pasted or browser-dropped file', () => {
     expect(a).toMatchObject({ name: 'CV.pdf', path: 'C:/Temp/cinderpaw-attachments/x-CV.pdf', content: expect.stringContaining('DARIUS') });
   });
 
+  // 27 Nov 2026: a scanned PDF has no text layer. The extractor returned "" and the agent got an
+  // empty [File] block with no path, so it could not read the scan with its own tools.
+  it('a PDF with no text (a scan) is attached by its path, not as an empty file', async () => {
+    invoke.mockImplementation(async () => '  \n ');
+    const a = await attachmentFromPath('C:/Users/x/Downloads/somatie.pdf');
+    expect(a).toMatchObject({ name: 'somatie.pdf', path: 'C:/Users/x/Downloads/somatie.pdf', content: null, kind: 'binary' });
+  });
+
   // 29 Oct 2026: a 45 MB video dragged from Explorer was read whole as text and
   // sent to Rust as 45 million numbers; the app froze and only its name was left.
   it('a dropped video is copied to a temp file, plays from it, and is never read as text', async () => {

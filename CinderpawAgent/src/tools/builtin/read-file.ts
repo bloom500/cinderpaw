@@ -9,6 +9,8 @@
 
 import { open, readFile, stat } from "node:fs/promises";
 import { resolveAllowedPath } from "../../egress/tool-permissions.ts";
+import { PDF_MAX_BYTES, pdfText } from "../../artifacts/pdf.ts";
+import { readScan } from "../../artifacts/scan-ocr.ts";
 import { noteRead } from "../read-ledger.ts";
 import type { Tool, ToolManifest } from "../../types.ts";
 
@@ -100,7 +102,8 @@ export function createReadFileTool(allowedPaths: string[]): Tool {
       "like `cat -n`. Those prefixes are NOT part of the file: strip them " +
       "before passing text to edit_file or write_file. An image file " +
       "(.png/.jpg/.jpeg/.gif/.webp) comes back as the image itself, so read " +
-      "one instead of trying to decode its bytes. " +
+      "one instead of trying to decode its bytes. A .pdf comes back as its text, " +
+      "scanned pages included. " +
       (allowedPaths.length > 0
         ? `Reads are allowed ONLY inside these directories: ${allowedPaths.join(", ")}. ` +
           "A path outside them is refused, unless the person chose Full access (then any folder works except Cinderpaw's own keys) — never guess a directory; use one of these roots."
@@ -162,6 +165,29 @@ export function createReadFileTool(allowedPaths: string[]): Tool {
           images: [`data:${mediaType};base64,${bytes.toString("base64")}`],
           data: { path: safePath, bytes: size, mediaType },
         };
+      }
+
+      // A PDF is read for its words: the text layer, or for a scan its page images
+      // through OCR on this computer. As bytes it was refused as binary, so "Pip
+      // reads contracts" could not read a contract given by its path (27 Nov).
+      // Not noted as read: edit_file must never treat a PDF as lines of text.
+      if (safePath.toLowerCase().endsWith(".pdf")) {
+        if (size > PDF_MAX_BYTES) {
+          return { ok: false, error: "too_large", content: `${safePath} is a PDF of ${size} bytes, over the ${PDF_MAX_BYTES}-byte limit.` };
+        }
+        const bytes = new Uint8Array(await readFile(safePath));
+        let text = await pdfText(bytes).catch(() => "");
+        let note = "";
+        if (!text) {
+          const scan = await readScan(bytes);
+          if ("error" in scan) {
+            return { ok: false, error: "no_text", content: `${safePath} is a PDF with no text layer (most likely a scan), and ${scan.error}.` };
+          }
+          text = scan.text;
+          note = " Scanned pages, read by OCR on this computer: a few letters may be wrong.";
+        }
+        const shown = text.length > MAX_BYTES ? `${text.slice(0, MAX_BYTES)}\n… (truncated)` : text;
+        return { ok: true, content: `${safePath} — PDF, ${size} bytes.${note}\n\n${shown}`, data: { path: safePath, bytes: size } };
       }
 
       let buf: Buffer;
