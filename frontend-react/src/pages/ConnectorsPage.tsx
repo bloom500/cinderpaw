@@ -168,9 +168,8 @@ export function ConnectorCard({
 
   const enabled = state?.enabled ?? false;
   const configured = state !== null;
-  // Closed until asked for: 21 open forms made one 10,000-character wall
-  // (UX lab, item 30). A connector already set up opens with its settings.
-  const [setupOpen, setSetupOpen] = useState(configured || startOpen);
+  // Keep active phone pairing visible when the person returns to Accounts.
+  const [setupOpen, setSetupOpen] = useState(startOpen || (entry.auth_kind === 'qr' && enabled && !state?.linked));
   const isQr = entry.auth_kind === 'qr';
   // Every card can be set up by asking (28 Oct, Darius: most people ask the AI
   // for everything; doing it with them is how trust is built). A new chat with
@@ -190,8 +189,7 @@ export function ConnectorCard({
     </button>
   );
   const linked = state?.linked ?? false;
-  // What the card says about itself, in words; an off connector says nothing.
-  const status = !enabled ? null
+  const status = !enabled ? { label: configured ? 'Off' : 'Not connected', className: 'bg-bg-hover text-text-secondary' }
     : state?.live === false ? { label: 'Not connected', className: 'bg-warning/15 text-warning' }
     : isQr && !linked ? { label: 'Waiting for your phone', className: 'bg-warning/15 text-warning' }
     : state?.live === true || linked ? { label: 'Connected', className: 'bg-success/15 text-success' }
@@ -388,7 +386,7 @@ export function ConnectorCard({
           </p>
         </div>
 
-        {!entry.coming_soon && (
+        {!entry.coming_soon && setupOpen && (
           <button
             type="button"
             onClick={() => void toggle()}
@@ -410,16 +408,17 @@ export function ConnectorCard({
         )}
       </div>
 
-      {!entry.coming_soon && !setupOpen && (
+      {!entry.coming_soon && !startOpen && (
         <div className="mt-3 flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setSetupOpen(true)}
+            aria-expanded={setupOpen}
+            onClick={() => setSetupOpen(!setupOpen)}
             className="h-8 rounded-lg border border-border-default px-3 text-sm font-medium text-text-primary hover:bg-bg-hover"
           >
-            Set up
+            {setupOpen ? 'Close settings' : configured ? 'Manage' : 'Connect'}
           </button>
-          {askButton}
+          {!configured && !setupOpen && askButton}
         </div>
       )}
 

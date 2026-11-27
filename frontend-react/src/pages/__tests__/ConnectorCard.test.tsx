@@ -20,14 +20,16 @@ describe('a connector card on the Accounts page', () => {
   it('starts closed, opens on Set up, and says where the token comes from', () => {
     render(<ConnectorCard entry={entry} state={null} onChanged={() => {}} />);
     expect(screen.queryByText('Bot token')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(screen.getByText('Bot token')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Where do I get this/ })).toHaveAttribute('href', 'https://t.me/BotFather');
   });
 
-  it('opens at once when it is already set up, or when the wizard picked it', () => {
+  it('keeps saved credentials behind Manage and opens a wizard selection directly', () => {
     const saved = { id: 'telegram', enabled: true, allowlist: [], channels: [], filled: ['TOKEN'] } as unknown as ConnectorView;
     const { unmount } = render(<ConnectorCard entry={entry} state={saved} onChanged={() => {}} />);
+    expect(screen.queryByText('Bot token')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
     expect(screen.getByText('Bot token')).toBeInTheDocument();
     unmount();
     render(<ConnectorCard entry={entry} state={null} onChanged={() => {}} startOpen />);
@@ -55,6 +57,7 @@ describe('a connector card on the Accounts page', () => {
     } as unknown as ConnectorCatalogEntry;
     const off = { id: 'whatsapp', enabled: false, linked: false, allowlist: [], channels: [], filled: [] } as unknown as ConnectorView;
     const { unmount } = render(<ConnectorCard entry={wa} state={off} onChanged={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
     expect(screen.getByText(/Number to link/)).toBeInTheDocument();
     expect(screen.getByText(/you get a code to type/)).toBeInTheDocument();
     unmount();
