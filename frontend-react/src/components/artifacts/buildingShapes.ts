@@ -112,13 +112,13 @@ export function along(segs: Seg[], n: number): Pt[] {
 }
 
 /**
- * How many blocks are filled after `lines` lines. The final length is unknown while it is
- * written, so each block needs about twice the lines of the one before: the picture keeps
+ * How many blocks have filled as text arrives. The final length is unknown while it is
+ * written, so each block needs twice as much text as the one before: the picture keeps
  * moving early and never fills completely before the artifact actually opens.
  */
-export function blocksFilled(lines: number, count: number): number {
+export function blocksFilled(characters: number, count: number): number {
   let filled = 0;
-  for (let need = 12; filled < count - 1 && lines >= need; need *= 2) filled++;
+  for (let need = 480; filled < count - 1 && characters >= need; need *= 2) filled++;
   return filled;
 }
 
