@@ -1045,7 +1045,15 @@ describe('live writing', () => {
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.querySelector('pre')).toBeNull();
     expect(screen.queryByText(/<div>/)).toBeNull();
-    expect(screen.getByText(/2 lines written/)).toBeInTheDocument();
+    expect(screen.getByText(/characters written/)).toBeInTheDocument();
+  });
+
+  it('shows table progress while a single CSV line grows', () => {
+    useArtifacts.setState({ loaded: true });
+    render(<ArtifactsPanel onClose={() => {}} />);
+    act(() => useArtifacts.getState().onDraft({ id: 'turn-1', sessionId: 's1', draft: '0:0', kind: 'file', title: 'data.CSV', append: 'x'.repeat(800), onScreen: true }));
+    expect(screen.getByText('Building your table')).toBeInTheDocument();
+    expect(screen.getByText(/800 characters/)).toHaveAttribute('aria-live', 'off');
   });
 
   // 14 Nov: a poster's kind arrived after its first HTML, and the code showed
@@ -1076,7 +1084,7 @@ describe('live writing', () => {
     useArtifacts.setState({ loaded: true });
     render(<ArtifactsPanel onClose={() => {}} />);
     act(() => useArtifacts.getState().onDraft({ id: 'turn-1', sessionId: 's1', draft: '0:0', kind: 'document', title: 'Menu', append: '<h1>Menu</h1>\n<p>Soup</p>', onScreen: true }));
-    expect(screen.getByText(/2 lines written/)).toBeInTheDocument();
+    expect(screen.getByText(/characters written/)).toBeInTheDocument();
   });
 
   it('runs the whole app the moment it is saved', async () => {

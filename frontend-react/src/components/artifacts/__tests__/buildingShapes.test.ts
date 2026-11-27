@@ -32,12 +32,13 @@ describe('Building dots', () => {
     expect(Math.max(...xs)).toBeGreaterThan(210);
   });
 
-  it('fills blocks as lines arrive, and never the last one before it opens', () => {
+  it('fills blocks as characters arrive, and never the last one before it opens', () => {
     expect(blocksFilled(0, 5)).toBe(0);
-    expect(blocksFilled(12, 5)).toBe(1);
-    expect(blocksFilled(100, 5)).toBe(4);
+    expect(blocksFilled(479, 5)).toBe(0);
+    expect(blocksFilled(480, 5)).toBe(1);
+    expect(blocksFilled(4_000, 5)).toBe(4);
     expect(blocksFilled(100_000, 5)).toBe(4);
-    for (let lines = 1; lines < 500; lines++) expect(blocksFilled(lines, 5)).toBeGreaterThanOrEqual(blocksFilled(lines - 1, 5));
+    for (let chars = 1; chars < 4_000; chars += 17) expect(blocksFilled(chars, 5)).toBeGreaterThanOrEqual(blocksFilled(chars - 1, 5));
   });
 
   it('gives every target to exactly one dot, so no two dots stack on one point', () => {

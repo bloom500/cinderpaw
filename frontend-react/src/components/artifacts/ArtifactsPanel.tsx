@@ -669,17 +669,17 @@ function deleteWithUndo(row: Pick<ArtifactRow, 'id' | 'title'>) {
 /**
  * An app, a page or a board while Cinderpaw writes it. Its code read as noise,
  * and the app then ran only after the code's letters finished (Darius, 26 Oct).
- * The line count moves, so it never looks stuck.
+ * Count the streamed text even when a generator writes a single long line.
  */
 const BUILDING_TITLE: Record<string, string> = { html: 'Building your page', app: 'Building your app', table: 'Building your table', csv: 'Building your table' };
 function Building({ content, kind }: { content: string; kind?: string }) {
-  const lines = content ? content.split('\n').length : 0;
+  const characters = content.length;
   return (
-    <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-      <BuildingMark kind={kind} lines={lines} />
-      <p className="font-display text-xl text-text-primary">{(kind && BUILDING_TITLE[kind]) || 'Building'}</p>
-      <p className="text-xs tabular-nums text-text-muted">
-        {`${lines.toLocaleString()} ${lines === 1 ? 'line' : 'lines'} written. It opens here when it is ready.`}
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+      <BuildingMark kind={kind} characters={characters} />
+      <p role="status" className="font-display text-xl text-text-primary">{(kind && BUILDING_TITLE[kind]) || 'Building'}</p>
+      <p aria-live="off" className="text-xs tabular-nums text-text-muted">
+        {`${characters.toLocaleString()} ${characters === 1 ? 'character' : 'characters'} written. It opens here when it is ready.`}
       </p>
     </div>
   );
@@ -996,7 +996,10 @@ function Viewer({ googleRegistered }: { googleRegistered: boolean }) {
  * wanted.
  */
 function Preview({ kind, sourceKind, title, content, id = '', ember }: { kind: string; sourceKind?: string; title: string; content: string; id?: string; ember?: Ember }) {
-  if (kind === 'building') return <Building content={content} kind={sourceKind} />;
+  if (kind === 'building') {
+    const format = isCsvFile(sourceKind ?? '', title) ? 'csv' : sourceKind && shownKind(sourceKind, content);
+    return <Building content={content} kind={format} />;
+  }
   if (kind === 'table' || isCsvFile(kind, title)) return <TablePreview title={title} content={content} />;
   const image = kind === 'image' ? artifactImageSource(content) : null;
   if (image) {

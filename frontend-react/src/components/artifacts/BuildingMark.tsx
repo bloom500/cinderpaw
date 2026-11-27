@@ -50,7 +50,7 @@ function logoPoints(n: number): Pt[] {
 
 interface Dot { el: SVGCircleElement; x: number; y: number; vx: number; vy: number; tx: number; ty: number; r: number; tr: number; z: number; slot: number; delay: number }
 
-export function BuildingMark({ size = 220, kind, lines = 0 }: { size?: number; kind?: string; lines?: number }) {
+export function BuildingMark({ size = 220, kind, characters = 0 }: { size?: number; kind?: string; characters?: number }) {
   const still = useReducedMotion();
   const blueprint = blueprintFor(kind);
   const dotsRef = useRef<SVGGElement>(null);
@@ -140,7 +140,7 @@ export function BuildingMark({ size = 220, kind, lines = 0 }: { size?: number; k
   }, [still, blueprint]);
 
   const blocks = blueprint ? BLUEPRINTS[blueprint].blocks : [];
-  const filled = blocksFilled(lines, blocks.length);
+  const filled = blocksFilled(characters, blocks.length);
   return (
     <svg width={size} height={size} viewBox={`0 0 ${VIEW} ${VIEW}`} aria-hidden className="overflow-visible text-brand">
       <g ref={blocksRef} style={{ opacity: 0, transition: 'opacity 0.7s ease' }}>
