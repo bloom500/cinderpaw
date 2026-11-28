@@ -65,26 +65,37 @@ describe('startup skeleton', () => {
     expect(document.getElementById('cinderpaw-startup')).toBeNull();
   });
 
-  test('a first start, or one before onboarding is finished, keeps the sleeping Cubby', () => {
+  // 24 Nov, Darius: always the skeleton, never the sleeping Cubby. Without a measured shape it is
+  // drawn from the known layout: the onboarding card first, the empty chat after onboarding.
+  test('a first start, before onboarding is finished, draws the onboarding card: text on the left, the film on the right', () => {
     localStorage.setItem('cinderpaw.skeleton', JSON.stringify(snapshot()));
     run(PREPAINT);
     startScene();
-    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(false);
-    expect(document.querySelectorAll('.cp-sk-layer')).toHaveLength(0);
+    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(true);
+    const layers = document.querySelectorAll('.cp-sk-layer');
+    expect(layers).toHaveLength(1); // no sidebar, no composer on that card
+    const widths = [...layers[0]!.querySelectorAll<HTMLElement>('.cp-bone')].map((b) => parseFloat(b.style.width));
+    expect(widths.length).toBeGreaterThan(8);
+    expect(Math.max(...widths)).toBeGreaterThan(400); // the film
   });
 
-  test('a different window size keeps the sleeping Cubby: the bars would land in the wrong places', () => {
+  test('a different window size draws the empty chat from the known layout: sidebar, page, composer', () => {
     localStorage.setItem('cinderpaw.onboarding', JSON.stringify({ completed: true }));
     localStorage.setItem('cinderpaw.skeleton', JSON.stringify(snapshot(window.innerWidth + 200)));
     run(PREPAINT);
-    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(false);
+    startScene();
+    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(true);
+    expect(document.querySelectorAll('.cp-sk-layer')).toHaveLength(3);
+    expect(document.querySelector('.cp-bone-box')).not.toBeNull();
   });
 
-  test('a broken snapshot never breaks the start', () => {
+  test('a broken snapshot never breaks the start: the known layout is drawn instead', () => {
     localStorage.setItem('cinderpaw.onboarding', JSON.stringify({ completed: true }));
     localStorage.setItem('cinderpaw.skeleton', '{not json');
     run(PREPAINT);
-    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(false);
+    startScene();
+    expect(document.documentElement.classList.contains('cinderpaw-skeleton')).toBe(true);
+    expect(document.querySelectorAll('.cp-sk-layer')).toHaveLength(3);
   });
 
   test('a line of text becomes a rounded bar centred on it; no text is kept', () => {

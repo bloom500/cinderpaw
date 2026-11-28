@@ -84,9 +84,9 @@
   /* The startup skeleton (22 Nov). When the app has measured its own first
    * screen before (src/lib/startupSkeleton.ts), that shape is drawn instead of
    * the sleeping Cubby, by public/cinderpaw-skeleton.js, and handed over layer
-   * by layer. Only a returning person who finished onboarding, at the same
-   * window size: anything else would draw bars where nothing appears, and the
-   * screen would jump. Without it the Cubby scene below is unchanged. */
+   * by layer, for a returning person who finished onboarding, at the same
+   * window size. Anyone else gets the skeleton drawn from the known layout
+   * (fallbackSkeleton below), so the sleeping Cubby no longer shows at start. */
   var SKELETON_KEY = 'cinderpaw.skeleton';
   var ONBOARDING_KEY = 'cinderpaw.onboarding';
   /* After React mounts, the first data (the chat list) gets this long to paint. */
@@ -105,8 +105,16 @@
       return null;
     }
   }
+  /* With no measured shape (the first start, a new window size) the skeleton is drawn from the
+   * known layout instead: the onboarding card before onboarding, the empty chat after it
+   * (Darius, 24 Nov: always the skeleton, never the sleeping Cubby). */
+  function fallbackSkeleton() {
+    var done = false;
+    try { done = (JSON.parse(window.localStorage.getItem(ONBOARDING_KEY) || 'null') || {}).completed === true; } catch (_err) { /* no storage: onboarding */ }
+    return { v: 1, w: window.innerWidth, h: window.innerHeight, bones: null, fallback: done ? 'app' : 'wizard' };
+  }
   /* The small windows on this bundle all carry a hash; only the app window draws a skeleton. */
-  var skeleton = location.hash ? null : readSkeleton();
+  var skeleton = location.hash ? null : (readSkeleton() || fallbackSkeleton());
   if (skeleton) {
     rootEl.classList.add('cinderpaw-skeleton');
     window.__cinderpawSkeleton = skeleton;
