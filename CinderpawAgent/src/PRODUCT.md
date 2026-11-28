@@ -327,6 +327,13 @@ are fetched once through the egress door and kept in `~/.cinderpaw/cache/images`
 `find_images` returns credited photos; Pexels/Unsplash need `CINDERPAW_PEXELS_KEY` / `CINDERPAW_UNSPLASH_KEY`.
 `heads_up` puts "something you should know" above the message box while work goes on: Learn more,
 I already knew this (the agent flags less of the obvious), Dismiss. One per chat every two minutes at most.
+`show_ui` draws OpenUI's pieces (openui.com) under a reply: bar, line, area, pie and radar charts, tables, cards
+with numbers and trends, steps, tabs, callouts, tags, images. A button in it fills the message box; nothing is
+sent until the person sends it. `show_form` lets Cinderpaw compose a form for the task with the same pieces
+(text, dates, sliders, choices, chips, option cards, switches) and can prefill values for the person to check.
+The desktop app draws the form in chat and returns the edited values and the button pressed. On WhatsApp,
+Telegram, the web app and the terminal, both arrive as text and the person can reply in words. Walk-away mode
+keeps working on the steps it can do and reports which values still need the person.
 `set_appearance` changes the desktop app's look when asked in words ("make it dark", "bigger text"):
 theme light, dark or system, and chat text size small, default, large or larger. Settings > Appearance has the same.
 

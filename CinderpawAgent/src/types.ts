@@ -1715,6 +1715,13 @@ export interface AskUserQuestion {
   input?: "phone";
   /** What that field starts with: the number saved last time, to keep or fix. */
   value?: string;
+  /**
+   * show_form: an OpenUI Lang form (openui.com) drawn instead of the options.
+   * A button sends its label as `selected[0]` and the field values as JSON in
+   * `customText`; a surface that cannot draw it shows `preview` (the form as
+   * text), and the person's words come back in `customText` with nothing selected.
+   */
+  form?: { ui: string };
 }
 
 export interface AskUserAnswer {

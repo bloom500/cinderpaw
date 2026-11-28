@@ -53,7 +53,8 @@ export function formatQuestionsForChat(questions: AskUserQuestion[]): string {
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i]!;
     lines.push(multi ? `${i + 1}. ${q.question}` : q.question);
-    if (q.preview) lines.push("```", chatPreview(q.preview), "```");
+    // A show_form form arrives as plain lines (its text version), not a quote.
+    if (q.preview) lines.push(...(q.form ? [chatPreview(q.preview)] : ["```", chatPreview(q.preview), "```"]));
     for (let j = 0; j < q.options.length; j++) {
       const o = q.options[j]!;
       const star = o.recommended ? " ⭐" : "";
@@ -64,7 +65,9 @@ export function formatQuestionsForChat(questions: AskUserQuestion[]): string {
   lines.push(
     multi
       ? `Reply with one option number per question, comma-separated (e.g. "1, 2") — or just type your answer.`
-      : `Reply with the option number, or just type your answer.`,
+      : questions[0]?.form
+        ? `Reply in your own words: what to change, or which button you choose.`
+        : `Reply with the option number, or just type your answer.`,
   );
   return lines.join("\n");
 }

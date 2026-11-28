@@ -194,6 +194,8 @@ import { AskUserBridgeImpl } from "./core/ask-user-bridge.ts";
 import { HostToolBridge, loadHostTools } from "./core/host-tool-bridge.ts";
 import { setHostToolNames } from "./tools/tiers.ts";
 import { createAskUserTool } from "./tools/builtin/ask-user.ts";
+import { createShowFormTool } from "./tools/builtin/show-form.ts";
+import { createShowUiTool } from "./tools/builtin/show-ui.ts";
 import { createSuggestTeamTool, statesTeamNeed } from "./tools/builtin/suggest-team.ts";
 import { createHeadsUpTool } from "./tools/builtin/heads-up.ts";
 import { createSetAppearanceTool } from "./tools/builtin/set-appearance.ts";
@@ -1035,6 +1037,8 @@ export async function boot(transportOverride?: Transport) {
   // ask_user — interactive questions (Claude.ai-style). No permissions;
   // pure event emission through the AskUserBridge in the tool context.
   registry.register(createAskUserTool());
+  registry.register(createShowFormTool());
+  registry.register(createShowUiTool());
   registry.register(createHeadsUpTool());
   registry.register(createSetAppearanceTool());
   // Set once the connectors exist: which messenger a fired task reaches, for
