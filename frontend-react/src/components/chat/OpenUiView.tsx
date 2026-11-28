@@ -9,6 +9,7 @@
  * and dark styles, with Cinderpaw's surfaces, text, orange and chart colours.
  */
 
+import './openuiQuiet'; // before OpenUI: no Inspect widget in dev builds either
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-shell';
 import { parseStructuredRules, Renderer, useFormValidation, useIsStreaming, useStateField } from '@openuidev/react-lang';

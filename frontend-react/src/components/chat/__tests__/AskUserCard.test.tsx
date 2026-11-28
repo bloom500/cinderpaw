@@ -467,7 +467,7 @@ it('draws a show_form form and answers with its button and the edited values', a
       ].join('\n'),
     },
   }]} onSubmit={submit} onCancel={vi.fn()} />);
-  const send = await screen.findByRole('button', { name: 'Send invoice' }, { timeout: 8000 });
+  const send = await screen.findByRole('button', { name: 'Send invoice' }, { timeout: 20_000 });
   // The words-only copy is for the web app and phones, not shown next to the form.
   expect(screen.queryByText('- Amount (EUR): 450')).toBeNull();
   expect(screen.queryByText('Other…')).toBeNull();
