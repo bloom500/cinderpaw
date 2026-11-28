@@ -85,7 +85,9 @@ export function LiveIsland() {
   const inner = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(38);
   const key = net ? `net-${net}` : showTeam ? showTeam.text : showReceipt ? receipt!.text : '';
-  // Grows (and shrinks) to fit what it says: measured, then the width eases there.
+  // Grows (and shrinks) to fit what it says: measured, then the width eases there. Each line is
+  // w-max, its own width: squeezed to the pill's, the measure left out the right padding and the
+  // last characters ran into the edge (Darius, 28 Nov: "Done · 2m 2s · $0.01").
   useLayoutEffect(() => { if (inner.current) setWidth(inner.current.scrollWidth); }, [key, team?.agents.length, now]);
 
   return (
@@ -98,7 +100,7 @@ export function LiveIsland() {
         style={{ width }}
       >
         {net && (
-          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] items-center gap-2.5 whitespace-nowrap pl-3 pr-4 text-xs">
+          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] w-max items-center gap-2.5 whitespace-nowrap pl-3 pr-4 text-xs">
             {net === 'off' ? (
               <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="#B8A894" strokeWidth="2" strokeLinecap="round">
                 <path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" />
@@ -109,7 +111,7 @@ export function LiveIsland() {
           </div>
         )}
         {showTeam && team && (
-          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] items-center gap-2.5 whitespace-nowrap pl-1.5 pr-4 text-xs">
+          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] w-max items-center gap-2.5 whitespace-nowrap pl-1.5 pr-4 text-xs">
             <span className="flex">
               {team.agents.map((a, i) => (
                 <span key={a.id} className={i ? '-ml-2' : undefined} style={{ borderRadius: 999, boxShadow: '0 0 0 2px #0C0806' }}>
@@ -126,7 +128,7 @@ export function LiveIsland() {
           </div>
         )}
         {showReceipt && (
-          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] items-center gap-2.5 whitespace-nowrap pl-2 pr-4 text-xs">
+          <div ref={inner} key={key} className="live-island-swap inline-flex h-[38px] w-max items-center gap-2.5 whitespace-nowrap pl-2 pr-4 text-xs">
             <img src={logoUrl} alt="" className="size-6" />
             <span aria-hidden className="text-[#8BC48A]">✓</span>
             <span className="tabular-nums">{receipt!.text}</span>
