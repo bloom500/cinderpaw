@@ -379,6 +379,18 @@ export class McpManager {
     });
   }
 
+  /**
+   * Tools of the connected website builders (WordPress, Wix, Shopify), for the teammate who looks
+   * after the person's site (Rook). Matched by the server's name, url or command, so a server added
+   * by hand ("Add your own") counts as well as one from a list.
+   */
+  websiteTools(): string[] {
+    const site = /wordpress|wix|shopify/i;
+    return loadMcpConfig(this.#configPath)
+      .filter((s) => site.test([s.name, s.url ?? "", s.command, ...s.args].join(" ")))
+      .flatMap((s) => this.#running.get(s.id)?.toolNames ?? []);
+  }
+
   /** Names + descriptions for the Extensions page. Throws if not running. */
   async listTools(id: string): Promise<Array<{ name: string; description: string }>> {
     const entry = this.#running.get(id);

@@ -81,6 +81,12 @@ export const ALWAYS_TOOLS: readonly string[] = [
   "show_widget",
   // "Something you should know": found mid-task, in any kind of task.
   "heads_up",
+  // The team, once there is one (these exist only after a teammate is hired, so an install with no team
+  // pays nothing). Matched by words like "delegate" or "teammate" before, which nobody says: a dental
+  // clinic owner asked in Romanian for a site audit and a competitor study with 8 teammates hired, and
+  // Cubby did it all alone because it could not see the tools to ask Rook and Scout (Darius, 24 Nov).
+  "cowork_team",
+  "cowork_send",
 ];
 
 /**

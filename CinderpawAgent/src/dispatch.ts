@@ -20,7 +20,7 @@ import { cfgBool, cfgInt, cfgPath } from "./config.ts";
 import { runUnattended } from "./core/unattended.ts";
 import { coworkPayload, runtimeForRoster, visibleCoworkRows, withHumanReplies, type CoworkDesktopTurn } from "./cowork/runtime.ts";
 import { removeTeammate, teammateRepliesBrief } from "./tools/builtin/cowork.ts";
-import { STARTER_TEAM } from "./cowork/starter-team.ts";
+import { STARTER_TEAM, WEBSITE_TOOLS } from "./cowork/starter-team.ts";
 import { parseDoneWhenFromMessage } from "./cron/done-when.ts";
 import { sha256Canonical } from "./rsi/infra/hash-chain.ts";
 import { defaultJournalDir, journalFilename, verifyJournal } from "./rsi/infra/journal.ts";
@@ -1323,7 +1323,9 @@ export async function dispatchMessage(ctx: BootContext, msg: InboundMessage): Pr
           const starter = STARTER_TEAM.find((s) => s.id === (msg.toAgentId ?? "").trim());
           if (!starter) error = "That teammate is not on the starter list.";
           else if (!coworkAgents.list().some((a) => a.name.toLowerCase() === starter.name.toLowerCase())) {
-            const { name, role, instructions, tools } = starter;
+            const { name, role, instructions } = starter;
+            // An install without a tool (no key for it, a slimmer build) still gets the teammate.
+            const tools = starter.tools.filter((t) => t === WEBSITE_TOOLS || ctx.registry.has(t));
             const made = ctx.coworkCreate.create({ name, role, instructions, tools });
             if (!made.ok) error = made.content;
           }

@@ -145,6 +145,7 @@ import { maybeSendDigest, maybeSendReceipt } from "./cron/digest.ts";
 import { firstPriceRead, isPriceWatch } from "./cron/watch.ts";
 import { CoworkAgentRepo } from "./cowork/agent-store.ts";
 import { applyCoworkProfile, withCronOwner } from "./cron/owner.ts";
+import { WEBSITE_TOOLS } from "./cowork/starter-team.ts";
 import { CoworkMailboxRepo } from "./cowork/mailbox.ts";
 import { CoworkHandoffService } from "./cowork/handoff.ts";
 import { CoworkRuntime, coworkPayload } from "./cowork/runtime.ts";
@@ -2113,11 +2114,12 @@ export async function boot(transportOverride?: Transport) {
       }
     },
     runTurn: async (agentRec, prompt, sessionId, { exchangeId, desktop, mission, recordEvent, signal }) => {
-      // Re-read the profile on each turn so edits take effect.
-      const tools = agentRec.tools;
-      applyCoworkProfile(agent, tools && coworkAgents.list().length > 1 ? {
+      // Re-read the profile on each turn so edits take effect. A site connected since the last turn
+      // shows up here too: WEBSITE_TOOLS becomes that builder's live tool list (Rook, 24 Nov).
+      const tools = agentRec.tools?.flatMap((t) => (t === WEBSITE_TOOLS ? mcpManager.websiteTools() : [t]));
+      applyCoworkProfile(agent, tools ? {
         ...agentRec,
-        tools: [...new Set([...tools, "cowork_team", "cowork_send"])],
+        tools: coworkAgents.list().length > 1 ? [...new Set([...tools, "cowork_team", "cowork_send"])] : tools,
       } : agentRec, sessionId);
       // `handleTurn()` never throws — it emits `error` events instead
       // (same contract cron relies on). Capture and rethrow so the worker
