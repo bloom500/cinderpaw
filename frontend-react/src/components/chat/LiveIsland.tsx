@@ -54,7 +54,8 @@ export function LiveIsland() {
     void Promise.all([t.base, spentSoFar(sessionId)]).then(([before, after]) => {
       if (cancelled) return;
       const price = before !== null && after !== null ? priceLabel(after - before) : null;
-      setReceipt({ text: ['Done', `${secs}s`, price].filter(Boolean).join(' · '), until: Date.now() + RECEIPT_MS });
+      // "2m 46s", not "166s" (Darius, 24 Nov): the same clock the reply's steps use.
+      setReceipt({ text: ['Done', elapsedLabel(secs * 1000), price].filter(Boolean).join(' · '), until: Date.now() + RECEIPT_MS });
       setNow(Date.now());
     });
     return () => { cancelled = true; };
@@ -97,6 +98,7 @@ export function LiveIsland() {
         aria-live="polite"
         className="live-island absolute bottom-2 left-1/2 h-[38px] overflow-hidden rounded-full"
         data-show={open ? '' : undefined}
+        // Always as wide as what it says, so the whole line shows (Darius, 24 Nov: no "…").
         style={{ width }}
       >
         {net && (

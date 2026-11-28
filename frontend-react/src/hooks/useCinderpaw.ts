@@ -860,9 +860,10 @@ export function useCinderpawGlobal() {
           const id = parsed.ownerAgentId;
           const speaker = id ? useCoworkTeam.getState().roster.find((a) => a.id === id)?.name ?? 'Your teammate' : 'Cinderpaw';
           const body = id ? preview(parsed.content, 160, true) || 'Open the chat to read the message.' : toastText(parsed.content, 2000);
-          useNotifications.getState().push('info', speaker, body, id ? {
-            label: 'Open chat', run: () => { void import('@/router').then(({ router }) => router.navigate('/teammates/' + encodeURIComponent(id))); },
-          } : undefined);
+          // A teammate's answer gets no toast in the app (Darius, 24 Nov: they pulled the eye for
+          // nothing and showed raw Markdown): the live island, Team activity and the sidebar already
+          // say it. Only a person in another window is told, by the system notification.
+          if (!id) useNotifications.getState().push('info', speaker, body);
           void notifyIfBackground(speaker, id ? body : preview(parsed.content));
         } else if (parsed.type === 'cron_fired') {
           // X3: scheduled-job results were previously dropped on the floor.

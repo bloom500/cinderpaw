@@ -29,7 +29,6 @@ import { WorkersCard } from '@/components/chat/WorkersCard';
 import { ComposerTip, TEACH_PROMPT } from '@/components/chat/ComposerTip';
 import { AgentsOnboarding } from '@/components/agents/onboarding/AgentsOnboarding';
 import { useOnboarding } from '@/stores/onboarding';
-import { CoworkerStrip } from '@/components/chat/CoworkerStrip';
 import { LiveIsland } from '@/components/chat/LiveIsland';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 import { useCinderpawSendMessage } from '@/hooks/useCinderpaw';
@@ -396,7 +395,8 @@ export function ChatPage() {
       {!showAgentOnboarding && <ChatHeader />}
 
       <AgentOfflineBanner />
-      {!showAgentOnboarding && <CoworkerStrip />}
+      {/* No teammate cards above the chat (Darius, 24 Nov): the live island says who is working,
+          and answers wait in Team activity and the sidebar. */}
 
       {/* Positioning context for absolute children */}
       {/* The step aside for the Context cards is padding INSIDE the transcript
@@ -459,6 +459,9 @@ export function ChatPage() {
         >
           <div className="contents pointer-events-auto">
           {isEmpty && !showAgentOnboarding && <HomeGreeting />}
+          {/* Who is working for this chat, who asked whom, for how long. First in the stack so it
+              floats above the cards below (Heads up, follow-ups), never on top of one (24 Nov). */}
+          <LiveIsland />
           {/* Workers the agent spawned with rlm(). They run after the reply
               that started them, so the reply cannot show them. */}
           <WorkersCard />
@@ -479,8 +482,6 @@ export function ChatPage() {
               chatInputRef.current?.focus();
             }}
           />
-          {/* Who is working for this chat, who asked whom, for how long. */}
-          <LiveIsland />
           <ChatInput
             ref={chatInputRef}
             isEmpty={isEmpty}

@@ -15,7 +15,7 @@
 
 import { useState, type ReactNode } from 'react';
 import {
-  MoreHorizontal, Trash2, FolderInput, FolderMinus, Folder, AlertCircle, Pencil, Star,
+  MoreHorizontal, Trash2, FolderInput, FolderMinus, Folder, AlertCircle, Pencil, Star, CircleDollarSign,
 } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub,
@@ -252,12 +252,14 @@ function deleteChatWithUndo(id: string, title: string) {
 }
 
 export function ConversationActions({
-  conv, side = 'right', align = 'start', className,
+  conv, side = 'right', align = 'start', className, onSpendingLimit,
 }: {
   conv: Pick<ConversationSummary, 'id' | 'title'>;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
   className?: string;
+  /** The chat header's "Spending limit" (24 Nov: it was a "$" button beside the menu). */
+  onSpendingLimit?: () => void;
 }) {
   const projects = useProjects((s) => s.list);
   const starred = useUI((s) => s.starredChats.includes(conv.id));
@@ -286,6 +288,12 @@ export function ConversationActions({
             <Pencil size={14} />
             Rename
           </DropdownMenuItem>
+          {onSpendingLimit && (
+            <DropdownMenuItem onClick={onSpendingLimit}>
+              <CircleDollarSign size={14} />
+              Spending limit
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           {parent ? (
             <DropdownMenuItem

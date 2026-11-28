@@ -85,6 +85,22 @@ export function AppShell() {
     if (readLocal('cinderpaw.autoUpdateCheck') !== 'off') void checkForUpdate();
   }, [checkForUpdate]);
 
+  // Below 1400 px the right panel closes on its own, so the chat keeps its width (Darius, 24 Nov:
+  // three columns were cramped). Only when the window starts narrow or becomes narrow: opened by
+  // hand on a narrow window, it stays open, and a wider window never opens it uninvited.
+  useEffect(() => {
+    const NARROW = 1400;
+    let wasNarrow = false;
+    const check = () => {
+      const narrow = window.innerWidth < NARROW;
+      if (narrow && !wasNarrow) useUI.getState().setContextOpen(false);
+      wasNarrow = narrow;
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
   return (
     <div className="app-pane h-screen w-screen relative bg-bg-primary text-text-primary overflow-hidden">
       <SideNav />

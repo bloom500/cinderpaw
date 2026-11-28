@@ -10,7 +10,7 @@ import { useCinderpawStore } from '@/stores/cinderpaw';
 const formatUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 type SpendView = Awaited<ReturnType<typeof tauri.cinderpawAgent.chatSpend>>;
 
-function supportsSpendingLimit(baseUrl: string | undefined): boolean {
+export function supportsSpendingLimit(baseUrl: string | undefined): boolean {
   if (!baseUrl) return false;
   try {
     const url = new URL(baseUrl);
@@ -21,13 +21,26 @@ function supportsSpendingLimit(baseUrl: string | undefined): boolean {
   }
 }
 
-export function ChatSpendControl({ sessionId }: { sessionId: string }) {
+/**
+ * With `open`/`onOpenChange` (the main chat header, 24 Nov) it is opened from the chat's "..." menu
+ * and its "$" button shows only while a limit is on; before, the button sat in the header for every
+ * OpenRouter chat, and Darius found it ugly. Without them (a teammate's page) it is as it was.
+ */
+export function ChatSpendControl({ sessionId, open: openProp, onOpenChange }: {
+  sessionId: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const label = useId();
   const config = useCinderpawStore((s) => s.modelConfig);
   const ready = useCinderpawStore((s) => s.isReady);
   const canSetLimit = supportsSpendingLimit(config?.base_url);
-  const checkSavedLimit = ready && config !== null && !canSetLimit;
-  const [open, setOpen] = useState(false);
+  const fromMenu = openProp !== undefined;
+  // From the menu, the button stands for a limit that is on, so the saved limit is always read.
+  const checkSavedLimit = ready && config !== null && (fromMenu || !canSetLimit);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = fromMenu ? openProp : ownOpen;
+  const setOpen = (next: boolean) => (fromMenu ? onOpenChange?.(next) : setOwnOpen(next));
   const [view, setView] = useState<SpendView>();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -79,7 +92,8 @@ export function ChatSpendControl({ sessionId }: { sessionId: string }) {
     if (canSetLimit) void save(Number(draft));
   };
 
-  if (!open && !canSetLimit && view?.limitUsd == null) return null;
+  const limitOn = view?.limitUsd != null;
+  if (!open && !limitOn && (fromMenu || !canSetLimit)) return null;
 
   return (
     <Popover open={open} onOpenChange={(next) => {
@@ -90,10 +104,15 @@ export function ChatSpendControl({ sessionId }: { sessionId: string }) {
       setOpen(next);
     }}>
       <PopoverTrigger asChild>
-        <Button type="button" size="icon" variant="outline" aria-label="Chat spending limit" title="Chat spending limit"
-          className="h-8 w-8 shrink-0 rounded-full text-text-muted">
-          <CircleDollarSign size={16} />
-        </Button>
+        {fromMenu && !limitOn ? (
+          // Opened from the menu with no limit on: nothing to show, only a place to open from.
+          <span aria-hidden className="h-8 w-0 shrink-0" />
+        ) : (
+          <Button type="button" size="icon" variant="outline" aria-label="Chat spending limit" title="Chat spending limit"
+            className="h-8 w-8 shrink-0 rounded-full text-text-muted">
+            <CircleDollarSign size={16} />
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="Chat spending limit" className="w-72 space-y-3 text-sm">
         <p className="font-semibold text-text-primary">Chat spending limit</p>

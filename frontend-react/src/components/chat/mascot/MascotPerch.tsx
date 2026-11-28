@@ -435,11 +435,9 @@ function MascotPerchInner({ baseState }: { baseState: MascotState }) {
         role="status"
         className="absolute right-full top-[76px] mr-1 whitespace-nowrap"
       >
-        {label && !airborne && (
-          <span className="rounded-full border border-border-default bg-bg-elevated px-2 py-0.5 text-2xs text-text-muted">
-            {label}
-          </span>
-        )}
+        {/* Read out, not shown (Darius, 24 Nov: the "Thinking" pill beside Cubby was noise; the
+            island and the reply already show the work). Screen readers still hear the turn move on. */}
+        {label && !airborne && <span className="sr-only">{label}</span>}
       </span>
       {/* The tool-call bubbles the creature used to carry are gone (17 Sep):
           the chain of thought in the reply lists the same steps, in order,
