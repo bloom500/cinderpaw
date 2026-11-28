@@ -1134,7 +1134,7 @@ const STARTER_TEAM: { id: string; name: string; role: string; example: string }[
   // A small business's team, one real example each (Darius, 24 Nov). Cubby leads it and keeps every tool.
   { id: 'quill', name: 'Quill', role: 'Writes your posts', example: "Write this week's posts for my shop" },
   { id: 'echo', name: 'Echo', role: 'Answers customers', example: 'Draft replies to my new reviews' },
-  { id: 'rook', name: 'Rook', role: 'Website and SEO', example: 'Update the opening hours on my site' },
+  { id: 'rook', name: 'Rook', role: 'Website and SEO', example: 'Check how my site shows up on Google' },
   { id: 'moss', name: 'Moss', role: 'Books appointments', example: "Draft reminders for tomorrow's clients" },
   { id: 'tally', name: 'Tally', role: 'Tracks your money', example: 'What did I spend this month?' },
   { id: 'scout', name: 'Scout', role: 'Researches for you', example: 'What do my 3 competitors charge?' },
