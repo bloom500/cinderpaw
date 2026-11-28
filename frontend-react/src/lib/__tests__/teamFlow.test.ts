@@ -93,5 +93,7 @@ describe('teamFlow: answers, rounds and the conversation', () => {
       ex({ id: 'pip', fromAgentId: 'pip', toAgentId: 'vega', at: NOW + 3 }),
     ];
     expect(relaysFor(list, 'chat-1', 'atlas').map((e) => e.id)).toEqual(['early', 'late']);
+    // The whole chat's, for Team activity (28 Nov: the teammate cards that held it are gone).
+    expect(relaysFor(list, 'chat-1').map((e) => e.id)).toEqual(['early', 'late', 'pip']);
   });
 });
