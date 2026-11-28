@@ -51,7 +51,7 @@ function HowTheyWorked({ agentId }: { agentId: string }) {
         onClick={() => setOpen(!open)}
         className="flex items-center gap-1.5 text-2xs text-text-muted hover:text-text-primary"
       >
-        <ChevronRight size={12} className={cn('transition-transform duration-300', open && 'rotate-90')} />
+        <ChevronRight size={12} className={cn('transition-transform duration-(--motion-slow)', open && 'rotate-90')} />
         How they worked it out · {relays.length} {relays.length === 1 ? 'message' : 'messages'}
       </button>
       {open && (

@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { takeSendOrigin } from '@/lib/sendOrigin';
+import { MOTION, SPRING_CSS, cssMs } from '@/lib/motion';
 import { RememberedChips } from './RememberedChips';
 import { isVideoName, videoPreviewUrl } from '@/lib/attachments';
 import { useNavigate } from 'react-router-dom';
@@ -115,7 +116,7 @@ export const MessageItem = memo(function MessageItem({
     bubble.animate([
       { transform: `translate(${from.left - to.left - 16}px, ${from.top - to.top - 12}px) scale(0.97)`, opacity: 0.6 },
       { transform: 'none', opacity: 1 },
-    ], { duration: 560, easing: 'cubic-bezier(.32,.72,0,1)' });
+    ], { duration: cssMs(MOTION.slow), easing: SPRING_CSS });
   }, [isUser]);
   const t = useT();
   const navigate = useNavigate();
