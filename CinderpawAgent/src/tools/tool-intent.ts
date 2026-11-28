@@ -71,6 +71,10 @@ export const ALWAYS_TOOLS: readonly string[] = [
   "list_tools",
   "load_tool",
   "ask_user",
+  // ask_user's sibling for several values at once (an invoice to check, a time to pick).
+  "show_form",
+  // OpenUI's charts, tables and cards in a reply; the long piece list is behind guide: true.
+  "show_ui",
   "todo_write",
   // The chat's widgets (facts, checklist, table, ...): an answer of any intent
   // can want one, and a drawer round trip would make the model skip it.

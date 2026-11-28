@@ -46,6 +46,11 @@ export interface AskUserQuestion {
   input?: 'phone';
   /** What the field starts with: the number saved last time, to fix or keep. */
   value?: string;
+  /**
+   * show_form: an OpenUI Lang form drawn instead of the options. Its button
+   * answers with its label in `selected` and the field values as JSON in `customText`.
+   */
+  form?: { ui: string };
 }
 
 export interface AskUserAnswer {

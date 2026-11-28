@@ -29,7 +29,9 @@ export type WidgetData =
   | { kind: 'task'; card: TaskCard }
   /** The live WhatsApp code, after `connectors_manage` started pairing. Holds no code itself: it is read while shown. */
   | { kind: 'whatsapp_pair' }
-  | { kind: 'list'; title?: string; lines: string[] };
+  | { kind: 'list'; title?: string; lines: string[] }
+  /** `show_ui`: an OpenUI Lang program (charts, tables, cards), drawn by OpenUiView. */
+  | { kind: 'openui'; ui: string };
 
 /** What `suggest_task` offers. Nothing exists until the person presses Create. */
 export interface TaskCard {
@@ -146,6 +148,11 @@ function strict(d: Rec): WidgetData | null {
       const lines = Array.isArray(d.lines) ? d.lines.filter((l): l is string => typeof l === 'string' && l.trim() !== '') : [];
       return lines.length > 0 ? { kind: 'list', title, lines } : null;
     }
+    case 'openui': {
+      // The engine parsed it already; OpenUI's renderer validates it again as it draws.
+      const ui = str(d.ui);
+      return ui && ui.trim() ? { kind: 'openui', ui } : null;
+    }
     default:
       return null;
   }
@@ -168,6 +175,7 @@ export function parseWidget(data: unknown): WidgetData | null {
 export function widgetOf(tool: string, result: unknown): WidgetData | null {
   const data = (result as { data?: unknown } | null)?.data;
   if (tool === 'show_widget') return parseWidget(data);
+  if (tool === 'show_ui') return isRec(data) && data.kind === 'openui' ? strict(data) : null;
   if (tool === 'suggest_task' && isRec(data) && isRec(data.taskSuggestion)) {
     // Read again, like every saved widget: a schedule the app cannot name is no card.
     const t = data.taskSuggestion;

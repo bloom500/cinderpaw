@@ -451,3 +451,58 @@ describe('AskUserCard phone field', () => {
     expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('0712 345 678');
   });
 });
+
+it('draws a show_form form and answers with its button and the edited values', async () => {
+  const question = 'Check the invoice before I send it';
+  const submit = vi.fn();
+  render(<AskUserCard requestId="form" questions={[{
+    question, multiSelect: false, options: [], preview: '- Amount (EUR): 450',
+    form: {
+      ui: [
+        'root = Card([form])',
+        '$amount = "450"',
+        'form = Form("invoice", buttons, [amount])',
+        'amount = FormControl("Amount (EUR)", Input("amount", "0", "number", null, $amount))',
+        'buttons = Buttons([Button("Send invoice", @ToAssistant("Send invoice"), "primary")])',
+      ].join('\n'),
+    },
+  }]} onSubmit={submit} onCancel={vi.fn()} />);
+  const send = await screen.findByRole('button', { name: 'Send invoice' }, { timeout: 8000 });
+  // The words-only copy is for the web app and phones, not shown next to the form.
+  expect(screen.queryByText('- Amount (EUR): 450')).toBeNull();
+  expect(screen.queryByText('Other…')).toBeNull();
+  await userEvent.click(send);
+  expect(submit).toHaveBeenCalledTimes(1);
+  const [[answers]] = submit.mock.calls;
+  expect(answers[0].selected).toEqual(['Send invoice']);
+  // OpenUI's raw state goes back whole; the engine reads each field out of it
+  // against the program (show-form.ts), untouched prefilled values included.
+  expect(JSON.parse(answers[0].customText)).toMatchObject({ $amount: '450' });
+  // OpenUI's library takes ~9 s to load under jsdom; in the app it is a lazy chunk.
+}, 30_000);
+
+it('sends a form with a required date once a day is picked, as that calendar day', async () => {
+  // Darius, 28 Nov: the date was filled and "This field is required" stayed, so the form could not go.
+  // The calendar floats with floating-ui, which watches its size; jsdom has no ResizeObserver.
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  const submit = vi.fn();
+  render(<AskUserCard requestId="date" questions={[{
+    question: 'Pick a delivery day', multiSelect: false, options: [],
+    form: {
+      ui: [
+        'root = Card([form])',
+        'form = Form("order", buttons, [due])',
+        'due = FormControl("Delivery day", DatePicker("due", "single", {required: true}))',
+        'buttons = Buttons([Button("Send", @ToAssistant("Send"), "primary")])',
+      ].join('\n'),
+    },
+  }]} onSubmit={submit} onCancel={vi.fn()} />);
+  await userEvent.click(await screen.findByText('Select a date', {}, { timeout: 20_000 }));
+  await userEvent.click(screen.getAllByRole('button').find((b) => b.textContent === '16')!);
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText('This field is required')).toBeNull();
+  expect(submit).toHaveBeenCalledTimes(1);
+  const sent = JSON.parse(submit.mock.calls[0][0][0].customText);
+  // The day on the calendar, not a UTC instant (which reads as the 15th east of London).
+  expect(JSON.stringify(sent)).toMatch(/"\d{4}-\d{2}-16"/);
+}, 60_000);

@@ -316,7 +316,7 @@ export const MessageItem = memo(function MessageItem({
                   looks={looks}
                 />
               )}
-              {widgets.map((a) => <ChatWidget key={a.id} w={a.widget!} />)}
+              {widgets.map((a) => <ChatWidget key={a.id} w={a.widget!} onPick={onFollowUp} />)}
               {artifacts.length > 0 && <MessageToolWidgets activity={artifacts} streaming={streaming} />}
             </div>
           );
@@ -326,7 +326,7 @@ export const MessageItem = memo(function MessageItem({
           {/* What the turn MADE stays outside the steps: folding the steps away must
               not fold away the report or chart the person asked for. */}
           {made.length > 0 && <MessageToolWidgets activity={made} streaming={streaming} />}
-          {activity.filter((a) => drawn.has(a.id)).map((a) => <ChatWidget key={a.id} w={a.widget!} />)}
+          {activity.filter((a) => drawn.has(a.id)).map((a) => <ChatWidget key={a.id} w={a.widget!} onPick={onFollowUp} />)}
           <div className={cn('text-base leading-relaxed', !message.content && 'hidden')}>
             <Markdown animateWords={streaming}>{message.content}</Markdown>
           </div>
