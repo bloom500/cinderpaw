@@ -147,7 +147,10 @@ export function CoworkerStrip() {
   const exchanges = useCoworkTranscript((s) => s.exchanges);
   const threadId = useCoworkTranscript((s) => s.activeThreadId);
   const seen = useCoworkTranscript((s) => s.seenAnswers);
-  const teammates = useMemo(() => stripTeammates(exchanges, threadId, seen), [exchanges, threadId, seen]);
+  // Only answers wait here. "Working" is said once, by the live island above the composer
+  // (Darius, 24 Nov: two "Rook is working" on one screen); a card appears when there is an answer to open.
+  const teammates = useMemo(() => stripTeammates(exchanges, threadId, seen).filter((t) => t.state !== 'working'),
+    [exchanges, threadId, seen]);
   if (teammates.length === 0) return null;
   return (
     <div role="region" aria-label="Teammates" className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-3">
