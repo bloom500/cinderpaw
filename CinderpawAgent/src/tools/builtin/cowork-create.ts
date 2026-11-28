@@ -37,6 +37,7 @@ import type { ToolRegistry } from "../registry.ts";
 import { isReservedTeammateName, registerCoworkRosterTools } from "./cowork.ts";
 import { NOTEBOOK_CHILD_TOOLS } from "./notebook.ts";
 import { readEnv } from "../../config.ts";
+import { WEBSITE_TOOLS } from "../../cowork/starter-team.ts";
 
 /**
  * What a teammate may touch when nobody said: read-only, the same set an
@@ -187,7 +188,8 @@ export function createCoworkCreateTool(deps: CoworkCreateDeps): Tool & {
       // that is missing here (a teammate "configured" with it would not be).
       const tools = requested ?? TEAMMATE_DEFAULT_TOOLS.filter((t) => deps.registry.has(t));
       if (requested) {
-        const unknown = requested.filter((t) => !deps.registry.has(t));
+        // WEBSITE_TOOLS is a placeholder for the connected site's tools, swapped in on each turn.
+        const unknown = requested.filter((t) => t !== WEBSITE_TOOLS && !deps.registry.has(t));
         if (unknown.length > 0) {
           return {
             ok: false,

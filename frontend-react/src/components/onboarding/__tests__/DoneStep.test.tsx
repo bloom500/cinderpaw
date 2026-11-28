@@ -237,12 +237,12 @@ describe('the last card', () => {
     useOnboarding.setState({ team: [] });
     const hire = vi.spyOn(tauri.cinderpawAgent, 'coworkTeam').mockResolvedValue(undefined as never);
     renderWizard();
-    const roles = /Finds facts|numbers|Sorts notes|Plans days|Checks work|Groups ideas|Writes messages|Sums up/;
+    const roles = /^(Quill|Echo|Rook|Moss|Tally|Scout|Loom|Pip) · /;
     expect(screen.getAllByRole('button', { pressed: false }).filter((b) => roles.test(b.textContent ?? ''))).toHaveLength(8);
     fireEvent.click(screen.getByRole('button', { name: /Scout/ }));
     fireEvent.click(screen.getByRole('button', { name: /Quill/ }));
     fireEvent.click(screen.getByRole('button', { name: /Start exploring/ }));
-    expect(hire.mock.calls).toEqual([['hire', 'scout'], ['hire', 'quill']]);
+    expect(hire.mock.calls.map((c) => c[1]).sort()).toEqual(['quill', 'scout']);
   });
 });
 

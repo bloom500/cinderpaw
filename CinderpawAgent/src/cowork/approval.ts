@@ -155,8 +155,27 @@ export function classifyToolCall(
       description: bounded(`${method} ${url}`.trim() || `${method} request`),
     };
   }
+  // A connected service's own tools (MCP, named mcp_<tool>): one whose name says it changes something
+  // asks first. This is the "Publish" step for Rook on a WordPress, Wix or Shopify site (24 Nov): the
+  // work is autonomous, a live site never changes without a yes. Reads (get, list, search) pass.
+  if (tool.startsWith("mcp_")) {
+    // The name's words: `ManageWixSite` -> manage wix site, `wp_update_post` -> wp update post.
+    const words = tool.slice(4).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const changes = words.some((w) => MCP_CHANGE.has(w));
+    // Asks unless the name says it only reads. A list of dangerous verbs can never be complete:
+    // `refund_order`, `send_email` and Wix's generic `CallWixSiteAPI` all ran unasked (28 Nov).
+    if (changes || !words.some((w) => MCP_READ.has(w))) {
+      return { approvalClass: "publish", description: bounded(`${changes ? "Make a change" : "Use your connected service"}: ${words.join(" ")}`) };
+    }
+  }
   return null;
 }
+
+/** Verbs in an MCP tool's name that mean it changes something. Whole words, so `get_settings` or
+ *  `list_posts` (reads) are not mistaken for `set` or a post being written. */
+const MCP_CHANGE = new Set(["create", "update", "delete", "remove", "publish", "unpublish", "edit", "upsert", "set", "write", "manage", "add", "replace", "patch", "put", "upload", "install", "deploy", "duplicate", "rename", "move"]);
+/** Verbs that only read. A tool passes without a question only when its name has one of these and none above. */
+const MCP_READ = new Set(["get", "list", "search", "read", "fetch", "find", "query", "view", "describe", "count", "lookup", "show"]);
 
 // ---------------------------------------------------------------------------
 // Persistence

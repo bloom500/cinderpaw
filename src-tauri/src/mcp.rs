@@ -314,6 +314,45 @@ fn catalog() -> Vec<CatalogDef> {
             env_keys: &[],
             static_env: &[],
         },
+        // ── Website ───────────────────────────────────────────────────────────
+        // The person's own site, for Rook (Website & SEO, 24 Nov). Both are the
+        // publisher's hosted server with browser sign-in, like Linear above.
+        // Every change Rook makes through them stops at the cowork approval gate
+        // ("publish"). Shopify is not here yet: its admin endpoint differs per
+        // source and none was verified, and a card that fails at sign-in for
+        // everyone is worse than none ("Add your own" still takes any URL).
+        CatalogDef {
+            entry: McpCatalogEntry {
+                id: "wix".into(),
+                name: "Wix".into(),
+                description: "Let Rook update your Wix site's pages, posts and SEO. Each change asks you first.".into(),
+                category: "Website".into(),
+                icon: "🌐".into(),
+                logo_url: logo("https://www.wix.com/favicon.ico"),
+                fields: vec![],
+                browser_login: true,
+            },
+            command: "npx",
+            args: &["-y", "mcp-remote@0.1.38", "https://mcp.wix.com/mcp"],
+            env_keys: &[],
+            static_env: &[],
+        },
+        CatalogDef {
+            entry: McpCatalogEntry {
+                id: "wordpress-com".into(),
+                name: "WordPress.com".into(),
+                description: "Let Rook update your WordPress.com site's pages, posts and SEO. Each change asks you first.".into(),
+                category: "Website".into(),
+                icon: "🌐".into(),
+                logo_url: logo("https://wordpress.com/favicon.ico"),
+                fields: vec![],
+                browser_login: true,
+            },
+            command: "npx",
+            args: &["-y", "mcp-remote@0.1.38", "https://public-api.wordpress.com/wpcom/v2/mcp/v1"],
+            env_keys: &[],
+            static_env: &[],
+        },
         // ── Developer ─────────────────────────────────────────────────────────
         CatalogDef {
             entry: McpCatalogEntry {

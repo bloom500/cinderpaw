@@ -1130,15 +1130,16 @@ const FIRST_TASKS: { icon: LucideIcon; team: string; task: string }[] = [
 
 /** The eight teammates from the film. Ids match the engine's STARTER_TEAM (cowork/starter-team.ts),
  *  which owns their instructions and tools. None is ticked: the person picks (Darius, 22 Nov). */
-const STARTER_TEAM: { id: string; name: string; role: string }[] = [
-  { id: 'scout', name: 'Scout', role: 'Finds facts online' },
-  { id: 'tally', name: 'Tally', role: 'Works with numbers' },
-  { id: 'pip', name: 'Pip', role: 'Sorts notes and files' },
-  { id: 'moss', name: 'Moss', role: 'Plans days and steps' },
-  { id: 'rook', name: 'Rook', role: 'Checks work for mistakes' },
-  { id: 'loom', name: 'Loom', role: 'Groups ideas' },
-  { id: 'quill', name: 'Quill', role: 'Writes messages and posts' },
-  { id: 'echo', name: 'Echo', role: 'Sums up long text' },
+const STARTER_TEAM: { id: string; name: string; role: string; example: string }[] = [
+  // A small business's team, one real example each (Darius, 24 Nov). Cubby leads it and keeps every tool.
+  { id: 'quill', name: 'Quill', role: 'Writes your posts', example: "Write this week's posts for my shop" },
+  { id: 'echo', name: 'Echo', role: 'Answers customers', example: 'Draft replies to my new reviews' },
+  { id: 'rook', name: 'Rook', role: 'Website and SEO', example: 'Update the opening hours on my site' },
+  { id: 'moss', name: 'Moss', role: 'Books appointments', example: "Draft reminders for tomorrow's clients" },
+  { id: 'tally', name: 'Tally', role: 'Tracks your money', example: 'What did I spend this month?' },
+  { id: 'scout', name: 'Scout', role: 'Researches for you', example: 'What do my 3 competitors charge?' },
+  { id: 'loom', name: 'Loom', role: 'Makes posters', example: 'Make a poster for my weekend sale' },
+  { id: 'pip', name: 'Pip', role: 'Reads contracts', example: 'Sum up this supplier contract' },
 ];
 
 const NAME_INPUT =
@@ -1237,7 +1238,7 @@ function DoneStep() {
         <legend className="text-sm font-medium text-text-secondary">Your team (optional)</legend>
         <p className="mt-0.5 text-sm text-text-muted">Tick the helpers you want. I can ask them for help.</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {STARTER_TEAM.map(({ id, name, role }) => {
+          {STARTER_TEAM.map(({ id, name, role, example }) => {
             const on = team.includes(id);
             return (
               <button
@@ -1258,8 +1259,8 @@ function DoneStep() {
                   )}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-text-primary">{name}</span>
-                  <span className="block text-xs leading-snug text-text-muted">{role}</span>
+                  <span className="block text-sm text-text-primary"><span className="font-medium">{name}</span> · {role}</span>
+                  <span className="block text-xs leading-snug text-text-muted">“{example}”</span>
                 </span>
               </button>
             );
