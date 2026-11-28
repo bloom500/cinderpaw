@@ -140,7 +140,9 @@ export function MessageList({ onFollowUp, onAnswer }: {
             line; the two corrected each other, 28 px down and back. Measured on
             this list, one reply: 29 scroll moves, 14 of them backwards; with
             anchoring off, 4 and 1. */}
-        <MessageScroller.Viewport aria-label="Conversation" className="@container overflow-y-auto overscroll-contain thin-scrollbar outline-hidden [overflow-anchor:none]"
+        {/* The last 40 px fade out (Darius, 28 Nov): the viewport ends above the composer and Cubby, and a
+            hard edge cut a line of text in half over empty space. At the bottom it fades only the padding. */}
+        <MessageScroller.Viewport aria-label="Conversation" className="@container overflow-y-auto overscroll-contain thin-scrollbar outline-hidden [overflow-anchor:none] [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]"
           // The Context cards' step aside is padding here (ChatPage sets
           // --cards-shove), so the column moves and the scrollbar stays at the edge.
           style={{ height: `calc(100% - ${dockH ?? 192}px)`, minHeight: 0, paddingRight: 'var(--cards-shove, 0px)' }}>
