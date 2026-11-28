@@ -9,7 +9,8 @@
  * that screen; the sidebar is measured again when the window hides, so a new chat in the list
  * is in the next start's skeleton. public/cinderpaw-prepaint.js reads the snapshot before the
  * first paint and public/cinderpaw-skeleton.js draws it. With no snapshot yet (the first start,
- * onboarding) the sleeping Cubby stays: a guessed skeleton would be a lie that jumps.
+ * onboarding, a new window size) it draws the skeleton from the known layout instead (24 Nov,
+ * Darius: always the skeleton, never the sleeping Cubby); the measured one is exact, that one close.
  */
 
 export const SKELETON_KEY = 'cinderpaw.skeleton';

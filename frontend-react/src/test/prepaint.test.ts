@@ -121,11 +121,12 @@ describe('cinderpaw-prepaint', () => {
     expect(document.documentElement.classList.contains('cinderpaw-ready')).toBe(false);
 
     mountReact();
-    await vi.advanceTimersByTimeAsync(500);
-    // Still inside MIN_HOLD_MS — the presentation floor, not a bug.
+    // Every start draws the skeleton (24 Nov): no presentation floor, it hands over once the
+    // first data had a moment to paint (SKELETON_SETTLE_MS).
+    await vi.advanceTimersByTimeAsync(200);
     expect(document.documentElement.classList.contains('cinderpaw-ready')).toBe(false);
 
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(400);
     expect(document.documentElement.classList.contains('cinderpaw-ready')).toBe(true);
   });
 
