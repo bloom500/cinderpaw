@@ -1253,7 +1253,7 @@ function DoneStep() {
                 <span aria-hidden className="relative size-9 shrink-0 rounded-full bg-no-repeat" style={coworkCharacterSprite(id, avatarAtlas)}>
                   {on && (
                     <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-brand text-on-brand ring-2 ring-bg-surface">
-                      <Check size={10} />
+                      <Check size={12} />
                     </span>
                   )}
                 </span>

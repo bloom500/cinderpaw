@@ -455,7 +455,7 @@ function TeamContacts() {
           <NavLink key={teammate.id} to={`/teammates/${encodeURIComponent(teammate.id)}`} className={rowClass}>
             <span data-teammate-avatar={teammate.id} className="relative shrink-0 rounded-full">
               <CoworkAvatar id={teammate.id} name={teammate.name} className="size-7" />
-              {work && <span aria-hidden className="team-orbit" />}
+              {work && <span aria-hidden className="team-orbit absolute -inset-1" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-1.5">

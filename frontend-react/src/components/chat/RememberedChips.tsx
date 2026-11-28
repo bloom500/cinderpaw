@@ -28,7 +28,7 @@ function Chip({ text, live }: { text: string; live: boolean }) {
   }, []);
   return (
     <span className="row-pop inline-flex max-w-full items-center gap-2 rounded-full border border-border-subtle bg-bg-elevated py-1 pl-2 pr-3 text-xs text-text-secondary">
-      <span ref={dot} aria-hidden className={cn('size-2 shrink-0 rounded-full transition-colors duration-500', landed ? 'bg-emerald-500/80' : 'bg-brand')} />
+      <span ref={dot} aria-hidden className={cn('size-2 shrink-0 rounded-full transition-colors duration-(--motion-slow)', landed ? 'bg-emerald-500/80' : 'bg-brand')} />
       <span className="truncate">Remembered: {text}</span>
     </span>
   );

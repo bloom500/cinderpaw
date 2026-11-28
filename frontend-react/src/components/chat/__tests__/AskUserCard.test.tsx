@@ -478,8 +478,9 @@ it('draws a show_form form and answers with its button and the edited values', a
   // OpenUI's raw state goes back whole; the engine reads each field out of it
   // against the program (show-form.ts), untouched prefilled values included.
   expect(JSON.parse(answers[0].customText)).toMatchObject({ $amount: '450' });
-  // OpenUI's library takes ~9 s to load under jsdom; in the app it is a lazy chunk.
-}, 30_000);
+  // OpenUI's library takes ~9 s to load under jsdom (88 s once in a full parallel run on a
+  // busy machine, 28 Nov); in the app it is a lazy chunk.
+}, 120_000);
 
 it('sends a form with a required date once a day is picked, as that calendar day', async () => {
   // Darius, 28 Nov: the date was filled and "This field is required" stayed, so the form could not go.
