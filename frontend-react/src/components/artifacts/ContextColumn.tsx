@@ -1,5 +1,6 @@
+import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, Users } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CoworkAvatar } from '@/components/chat/CoworkTranscriptPanel';
 import { useArtifacts } from '@/stores/artifacts';
@@ -9,6 +10,7 @@ import { useCoworkTeam } from '@/stores/coworkTeam';
 import { useCoworkTranscript } from '@/stores/coworkTranscript';
 import { useUI } from '@/stores/ui';
 import { cn } from '@/lib/utils';
+import { relaysFor } from '@/lib/teamFlow';
 import { ContextTab } from './ContextTab';
 import { BASE } from '@/lib/motion';
 
@@ -50,6 +52,47 @@ export function useContextVisible(): boolean {
   const covered = useArtifacts((s) => s.panelOpen && s.panelTab !== 'context');
   const browsing = useBrowser((s) => s.panelOpen);
   return open && !covered && !browsing;
+}
+
+/**
+ * "How they worked it out": what the teammates said to each other in this chat, folded until asked
+ * for. It lived in the teammate cards above the chat; those went on 24 Nov (the live island says who
+ * is working), and from 28 Nov it is here, beside the answers it explains.
+ */
+export function HowTheyWorked() {
+  const exchanges = useCoworkTranscript((s) => s.exchanges);
+  const threadId = useCoworkTranscript((s) => s.activeThreadId);
+  const relays = useMemo(() => (threadId ? relaysFor(exchanges, threadId) : []), [exchanges, threadId]);
+  const [open, setOpen] = useState(false);
+  if (relays.length === 0) return null;
+  const name = (id: string, given?: string) => given?.trim() || id.split(':').pop() || id;
+  return (
+    <div className="mt-2 border-t border-border-subtle pt-2.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 text-2xs text-text-muted hover:text-text-primary"
+      >
+        <ChevronRight size={12} className={cn('transition-transform duration-(--motion-slow)', open && 'rotate-90')} />
+        How they worked it out · {relays.length} {relays.length === 1 ? 'message' : 'messages'}
+      </button>
+      {open && (
+        <ul className="mt-2 flex max-h-56 flex-col gap-2 overflow-auto">
+          {relays.map((r) => (
+            <li key={r.id} className="flex gap-2 text-2xs text-text-muted">
+              <CoworkAvatar id={r.fromAgentId} name={r.fromName} className="mt-px size-[18px]" />
+              <span className="min-w-0">
+                <span className="font-medium text-text-primary">{name(r.fromAgentId, r.fromName)} to {name(r.toAgentId, r.toName)}</span>
+                {r.requestText && <> · {r.requestText}</>}
+                {r.responseText && <span className="mt-0.5 line-clamp-3 block">↳ {r.responseText}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function TeamActivity({ teammateId }: { teammateId?: string }) {
@@ -97,6 +140,7 @@ function TeamActivity({ teammateId }: { teammateId?: string }) {
           </li>
         ))}
       </ul>
+      <HowTheyWorked />
     </section>
   );
 }

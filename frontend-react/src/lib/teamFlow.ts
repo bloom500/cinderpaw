@@ -69,11 +69,11 @@ export function roundFor(exchanges: readonly CoworkExchange[], threadId: string,
   return exchanges.filter((e) => e.threadId === threadId && e.toAgentId === agentId && e.fromAgentId === HUMAN && e.kind !== 'approval').length;
 }
 
-/** The teammates' own conversation in a chat, oldest first: "how they worked it out". */
-export function relaysFor(exchanges: readonly CoworkExchange[], threadId: string, agentId: string): CoworkExchange[] {
+/** The teammates' own conversation in a chat, oldest first: "how they worked it out". Without an agent, all of it. */
+export function relaysFor(exchanges: readonly CoworkExchange[], threadId: string, agentId?: string): CoworkExchange[] {
   return exchanges
     .filter((e) => e.threadId === threadId && e.kind !== 'approval' && isTeammate(e.fromAgentId) && isTeammate(e.toAgentId)
-      && (e.fromAgentId === agentId || e.toAgentId === agentId))
+      && (agentId === undefined || e.fromAgentId === agentId || e.toAgentId === agentId))
     .sort((a, b) => a.at - b.at);
 }
 

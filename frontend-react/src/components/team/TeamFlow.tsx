@@ -95,11 +95,10 @@ async function drop(path: (t: number) => P, ms: number, size: number, target: El
 
 function play(line: SVGPathElement, event: FlowEvent) {
   if (event.type === 'report') {
-    // The answer goes back: from the teammate to its card at the top of the chat when Cubby
-    // asked (else to Cubby), or back down the sidebar to the teammate who asked.
+    // The answer goes back: from the teammate to Cubby when Cubby asked, or back down the sidebar
+    // to the teammate who asked. (Its card at the top of the chat went on 24 Nov.)
     const source = avatarOf(event.from);
-    const card = document.querySelector(`[data-coworker-card="${CSS.escape(event.from)}"]`);
-    const target = event.to === 'cubby' && visible(card) ? card : avatarOf(event.to);
+    const target = avatarOf(event.to);
     if (!visible(source) || !visible(target)) return;
     const a = centre(source), b = centre(target);
     void drop(quad(a, [b[0], a[1]], b), 760, 16, target);
