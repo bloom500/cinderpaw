@@ -1454,8 +1454,10 @@ export class WhatsAppConnector {
     if (!sent) throw new Error("WhatsApp did not accept this message.");
     // A notice in the owner's own chat comes back as fromMe in the self chat,
     // which reads as the owner talking to the agent: it would answer its own
-    // notification. Marked as ours, like the replies there already are.
-    if (sent?.key.id && sessionId === this.ownerSession()) this.#sent.add(sent.key.id);
+    // notification. Marked as ours, like the replies there already are. The self
+    // chat can be addressed by its LID too (seen live 14 Nov): a verdict sent back
+    // there echoed in unmarked and answered the next waiting request.
+    if (sent?.key.id && this.isOwnerSession(sessionId)) this.#sent.add(sent.key.id);
   }
 
   /** The linked account's own chat ("Message yourself"), where its owner talks
