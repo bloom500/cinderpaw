@@ -290,7 +290,9 @@ function Fold({ id, icon: Icon, title, value, alert, defaultOpen, onAdd, addLabe
 function Live({ still, children }: { still: boolean | null; children: ReactNode }) {
   return (
     <motion.div
-      layout={!still}
+      // Position only: a full layout animation reaches a new height by scaling the card, which squashes and
+      // blurs its text for the length of the move (29 Nov). Cards still glide to their new places.
+      layout={still ? false : 'position'}
       initial={still ? false : { opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4 }}
