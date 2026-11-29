@@ -251,7 +251,8 @@ jobs:
           rc=0; rpm -U "${same[@]}" "new/$new" > rpm.log 2>&1 || rc=$?
           if [ "$rc" != 0 ]; then
             # 29 Nov: it failed with an EMPTY log, so the exit code and a verbose dry run say why instead.
-            why=$(rpm -U --test -vv "${same[@]}" "new/$new" 2>&1 | grep -viE '^D: ' | tail -n 6 | tr '\n' ' ')
+            # `|| true` inside and out: the step runs under -e/pipefail, and this dry run is expected to fail.
+            why=$( (rpm -U --test -vv "${same[@]}" "new/$new" 2>&1 || true) | grep -viE '^D: ' | tail -n 6 | tr '\n' ' ' ) || true
             problems+=("rpm -U, which the in-app updater runs, failed (exit $rc): $(head -c 300 rpm.log | tr '\n' ' ') | dry run: $why")
           fi
           ver=$(rpm -q --qf '%{VERSION}' "$new_pkg" 2>/dev/null || true)
