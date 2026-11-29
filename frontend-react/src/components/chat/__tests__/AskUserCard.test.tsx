@@ -21,7 +21,7 @@
  *   6. React.StrictMode does not cause a double-submit.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { StrictMode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -451,6 +451,10 @@ describe('AskUserCard phone field', () => {
     expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('0712 345 678');
   });
 });
+
+// OpenUI loads cold in 9-10 s under jsdom and went past the 20 s wait below in the full run on a busy machine
+// (29 Nov). Loaded once here (a file-wide hook), the form tests wait only for the form to draw.
+beforeAll(async () => { await import('../OpenUiView'); }, 120_000);
 
 it('draws a show_form form and answers with its button and the edited values', async () => {
   const question = 'Check the invoice before I send it';
