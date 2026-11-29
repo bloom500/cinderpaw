@@ -113,9 +113,12 @@ export const MessageItem = memo(function MessageItem({
     if (typeof bubble.animate !== 'function') return;
     const row = bubble.closest<HTMLElement>('.message-row');
     if (row) row.style.animation = 'none'; // one motion, not the row's slide on top of the flight
+    // Moved only, never resized or faded: a scale makes the browser stretch a picture of the text and
+    // opacity drops its sharp (ClearType) letters, so the words looked blurred until they landed (his
+    // catch, 29 Nov). Whole pixels, so the flight starts on the pixel grid.
     bubble.animate([
-      { transform: `translate(${from.left - to.left - 16}px, ${from.top - to.top - 12}px) scale(0.97)`, opacity: 0.6 },
-      { transform: 'none', opacity: 1 },
+      { transform: `translate(${Math.round(from.left - to.left - 16)}px, ${Math.round(from.top - to.top - 12)}px)` },
+      { transform: 'none' },
     ], { duration: cssMs(MOTION.slow), easing: SPRING_CSS });
   }, [isUser]);
   const t = useT();
