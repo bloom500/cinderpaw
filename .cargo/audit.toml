@@ -71,6 +71,18 @@
 #  Checked 2026-11-08: `cargo tree -i zip@0.5.13` -> ndarray-npy ->
 #  grapheme_to_phoneme -> cinderpaw-core (kokoro feature) only.
 #
+#  ── RUSTSEC-2026-0548 — zip 0.5.13 (added 2026-11-29) ───────────────────────
+#
+#  Advisory: `ZipStreamReader::visit` / `extract` (and `read_zipfile_from_stream`)
+#  name entries by their LOCAL headers, which can differ from the central
+#  directory, so an archive checked one way can write other names when streamed.
+#  Unreachable here for the same reason as above: ndarray-npy 0.5.0 opens the
+#  bundled `model.npz` with `ZipArchive::new` and reads entries by central-
+#  directory name with `by_name` (src/npz.rs:174, :202); it never streams and
+#  never extracts, and the archive is `include_bytes!`, never outside input.
+#  Checked 2026-11-29: `cargo tree -i zip@0.5.13` -> ndarray-npy ->
+#  grapheme_to_phoneme -> cinderpaw-core (kokoro feature) only.
+#
 #  The waiver is by advisory ID, so it would also hide a NEW zip < 9 that calls
 #  `extract` on outside input. Check `cargo tree -i zip@<v>` before adding one.
 #
@@ -80,4 +92,4 @@
 #  Recheck by 2026-12-01.
 
 [advisories]
-ignore = ["RUSTSEC-2026-0235", "RUSTSEC-2026-0367", "RUSTSEC-2026-0368", "RUSTSEC-2026-0369", "RUSTSEC-2026-0429"]
+ignore = ["RUSTSEC-2026-0235", "RUSTSEC-2026-0367", "RUSTSEC-2026-0368", "RUSTSEC-2026-0369", "RUSTSEC-2026-0429", "RUSTSEC-2026-0548"]
