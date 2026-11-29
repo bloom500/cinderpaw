@@ -5,6 +5,56 @@
 > `2026.6.17`, since semver forbids leading zeros — the padded date is what's
 > shown everywhere in the app and on releases.)
 
+## 2026.11.29
+
+> Cinderpaw is now an AI team for your small business. Cubby leads, the
+> teammates you pick do the jobs, and you can watch them work.
+
+This release also carries everything under 2026.11.19 and 2026.11.06 below:
+those versions were never published on their own.
+
+### New
+
+- **Your AI team, picked on day one.** The last setup card offers eight
+  teammates, none ticked: Quill writes your posts, Echo answers customers,
+  Rook looks after your website and SEO, Moss books appointments, Tally tracks
+  your money, Scout researches, Loom makes posters and Pip reads contracts.
+  Cubby leads and hands each one the part that fits.
+- **Watch the team work.** A request flies to the teammate who takes it, a
+  small island above the typing box says who is working, and the answer comes
+  back into your chat. Team activity shows how they worked it out.
+- **Rook changes a live site only with your yes.** Connect a Wix or
+  WordPress.com site in Connections. Reading it needs nothing; every change
+  waits for your yes.
+- **Say yes from your phone.** When a teammate needs your yes and WhatsApp is
+  linked, the question reaches your phone too. Reply yes, no, or write what to
+  do instead.
+- **Charts, tables and forms in the chat.** Cinderpaw can answer with a chart
+  or a table, and ask for several things at once with a short form.
+- **Scanned PDFs are read on your computer.** A PDF that is only a picture of
+  the page is read with on-device text recognition, in the chat and on your
+  phone.
+- **While you were away.** An orange count on the taskbar icon for each answer
+  that came in, a "Done" note with the time (and the price, when it is known)
+  after longer replies, "Remembered" chips when Cubby learns something about
+  you, and "Waiting for the internet" when you go offline.
+- **A calmer start.** The app opens on an outline of its own screen while it
+  loads.
+- **Also new since 2026.10.28:** Cinderpaw picks a model for each message, you
+  can use your ChatGPT plan, it shows its work with pictures, your tasks reach
+  WhatsApp, and you can set a spending limit per chat on OpenRouter. Details
+  below.
+
+### Fixed
+
+- **WhatsApp no longer answers its own message** in your "Message yourself"
+  chat.
+- **Text stays sharp while it moves:** your message flying into the chat, the
+  end of setup and the cards in the Context tab.
+- **A one-off task retries quietly**, and stops once a weekly limit is hit.
+- **Forget erases past values too**, and two facts with the same value both
+  stay.
+
 ## 2026.11.19
 
 - **Give Cubby a goal.** When part of a request fits a teammate, Cubby can assign it and use the reply in your conversation. Open the teammate from Team activity to see the request, tools and result.
