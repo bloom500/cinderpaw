@@ -9,6 +9,8 @@
 
 import { open, readFile, stat } from "node:fs/promises";
 import { resolveAllowedPath } from "../../egress/tool-permissions.ts";
+import { PDF_MAX_BYTES, pdfText } from "../../artifacts/pdf.ts";
+import { readScan } from "../../artifacts/scan-ocr.ts";
 import { noteRead } from "../read-ledger.ts";
 import type { Tool, ToolManifest } from "../../types.ts";
 
@@ -100,7 +102,8 @@ export function createReadFileTool(allowedPaths: string[]): Tool {
       "like `cat -n`. Those prefixes are NOT part of the file: strip them " +
       "before passing text to edit_file or write_file. An image file " +
       "(.png/.jpg/.jpeg/.gif/.webp) comes back as the image itself, so read " +
-      "one instead of trying to decode its bytes. " +
+      "one instead of trying to decode its bytes. A .pdf comes back as its text, " +
+      "scanned pages included. " +
       (allowedPaths.length > 0
         ? `Reads are allowed ONLY inside these directories: ${allowedPaths.join(", ")}. ` +
           "A path outside them is refused, unless the person chose Full access (then any folder works except Cinderpaw's own keys) — never guess a directory; use one of these roots."
@@ -164,6 +167,29 @@ export function createReadFileTool(allowedPaths: string[]): Tool {
         };
       }
 
+      // A PDF is read for its words: the text layer, or for a scan its page images
+      // through OCR on this computer. As bytes it was refused as binary, so "Pip
+      // reads contracts" could not read a contract given by its path (27 Nov).
+      // Not noted as read: edit_file must never treat a PDF as lines of text.
+      if (safePath.toLowerCase().endsWith(".pdf")) {
+        if (size > PDF_MAX_BYTES) {
+          return { ok: false, error: "too_large", content: `${safePath} is a PDF of ${size} bytes, over the ${PDF_MAX_BYTES}-byte limit.` };
+        }
+        const bytes = new Uint8Array(await readFile(safePath));
+        let text = await pdfText(bytes).catch(() => "");
+        let note = "";
+        if (!text) {
+          const scan = await readScan(bytes);
+          if ("error" in scan) {
+            return { ok: false, error: "no_text", content: `${safePath} is a PDF with no text layer (most likely a scan), and ${scan.error}.` };
+          }
+          text = scan.text;
+          note = " Scanned pages, read by OCR on this computer: a few letters may be wrong.";
+        }
+        const shown = text.length > MAX_BYTES ? `${text.slice(0, MAX_BYTES)}\n… (truncated)` : text;
+        return { ok: true, content: `${safePath} — PDF, ${size} bytes.${note}\n\n${shown}`, data: { path: safePath, bytes: size } };
+      }
+
       let buf: Buffer;
       let totalLines: number | null;
       if (size <= MAX_SLURP_BYTES) {
@@ -184,6 +210,25 @@ export function createReadFileTool(allowedPaths: string[]): Tool {
         }
         totalLines = null;
       }
+      // A binary file read as text is garbage the model pays for and cannot
+      // use: a 25 MB video came back as 64 KB of raw bytes with line numbers
+      // (27 Oct). Text never holds a NUL byte, so one in the head is the test.
+      // UTF-16 text starts with a byte-order mark and keeps its old path.
+      const utf16 = (buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff);
+      if (!utf16 && buf.subarray(0, 8192).includes(0)) {
+        const ext = dot >= 0 ? safePath.slice(dot + 1).toLowerCase() : "";
+        const how = /^(mp4|mov|webm|mkv|avi|m4v)$/.test(ext)
+          ? " To see a video, extract a few frames with ffmpeg (for example one every 5 seconds into PNG files) and read those pictures; to know what is said, transcribe its audio."
+          : /^(mp3|wav|m4a|ogg|flac|opus)$/.test(ext)
+            ? " To know what is said, transcribe it."
+            : "";
+        return {
+          ok: false,
+          error: "binary_file",
+          content: `${safePath} is a binary file (${size} bytes${ext ? `, .${ext}` : ""}), not text, so it cannot be read as lines.${how}`,
+        };
+      }
+
       const truncated = size > MAX_BYTES;
       const text = buf.toString("utf8", 0, Math.min(buf.byteLength, MAX_BYTES));
 

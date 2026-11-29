@@ -252,6 +252,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force D:/tgt | Out-Null
+          # ort-sys 2.0.0-rc.12 (copy_dylibs) links its DLLs into <dir>, <dir>/examples and <dir>/deps,
+          # and panics ("cannot find the path") when a folder is missing. It only reached the 2nd and 3rd
+          # folder once the runner could make symlinks: before, the copy fallback stopped after the
+          # first (29 Nov, beta.1). Made up front for either <dir> it picks.
+          New-Item -ItemType Directory -Force D:/tgt/release/examples, D:/tgt/release/deps, D:/tgt/release/build/examples, D:/tgt/release/build/deps | Out-Null
           echo "CARGO_TARGET_DIR=D:/tgt" >> $env:GITHUB_ENV
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1
           git config --system core.longpaths true
@@ -285,10 +290,16 @@ jobs:
         if: matrix.target != ''
         run: rustup target add ${{ matrix.target }}
 
+      # prefix-key: a fresh cache, so llama.cpp is configured once with
+      # .cargo/config.toml's CMAKE_DISABLE_FIND_PACKAGE_OpenSSL. A restored
+      # CMakeCache.txt is never reconfigured (cmake crate), and one that found
+      # Homebrew's OpenSSL would ship a Mac app needing Homebrew's libssl.
+      # Bump it again whenever a CMAKE_* setting there changes.
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          prefix-key: v1-rust
 
       # Cinderpaw Agent is vendored in this monorepo at CinderpawAgent/ — the single
       # source of truth. The actual compile + copy into src-tauri/binaries/
@@ -335,10 +346,21 @@ jobs:
           "$delimiter"         | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Release notes extracted for v$version ($($notes.Length) chars, $end-$start lines)"
 
+      # Keep the same identity across Mac updates so keychain access persists.
+      - name: macOS signing certificate
+        if: runner.os == 'macOS'
+        env:
+          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+        run: bash .github/scripts/macos-signing-cert.sh
+
       - name: Build, sign and publish release
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # `vite build` (beforeBuildCommand) ran out of Node's default heap on the macOS runners
+          # (29 Nov, beta.1: "JavaScript heap out of memory" after ~35 s); Windows and Linux passed.
+          NODE_OPTIONS: --max-old-space-size=6144
           # llama.cpp (llama-cpp-sys-2) uses std::filesystem, which needs a
           # macOS 10.15+ deployment target — Tauri's default of 10.13 makes
           # clang reject std::filesystem::path during the CMake build. This is the
@@ -583,6 +605,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force D:/tgt | Out-Null
+          # ort-sys 2.0.0-rc.12 (copy_dylibs) links its DLLs into <dir>, <dir>/examples and <dir>/deps,
+          # and panics ("cannot find the path") when a folder is missing. It only reached the 2nd and 3rd
+          # folder once the runner could make symlinks: before, the copy fallback stopped after the
+          # first (29 Nov, beta.1). Made up front for either <dir> it picks.
+          New-Item -ItemType Directory -Force D:/tgt/release/examples, D:/tgt/release/deps, D:/tgt/release/build/examples, D:/tgt/release/build/deps | Out-Null
           echo "CARGO_TARGET_DIR=D:/tgt" >> $env:GITHUB_ENV
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1
           git config --system core.longpaths true

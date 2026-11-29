@@ -21,12 +21,24 @@
  *   6. React.StrictMode does not cause a double-submit.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { StrictMode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AskUserCard } from '../AskUserCard';
 import type { AskUserQuestion } from '@/stores/askUser';
+
+it('shows just Yes and Not now for a team proposal', async () => {
+  const question = 'Make these teammates?';
+  const submit = vi.fn();
+  render(<AskUserCard requestId="team" questions={[{
+    question, multiSelect: false, fixedOptions: true, options: [{ label: 'Yes' }, { label: 'Not now' }],
+  }]} onSubmit={submit} onCancel={vi.fn()} />);
+  expect(screen.queryByText('Other…')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: /Not now/ }));
+  expect(submit).toHaveBeenCalledWith([{ question, selected: ['Not now'] }]);
+});
 
 const SINGLE_Q: AskUserQuestion[] = [
   {
@@ -398,3 +410,104 @@ describe('AskUserCard preview', () => {
     expect(screen.getByText(/Use qpdf\./)).toBeTruthy();
   });
 });
+
+// 31 Oct + 1 Nov, Darius: the WhatsApp number on a card, with its country; a
+// number of the wrong length for that country cannot be sent.
+describe('AskUserCard phone field', () => {
+  const PHONE_Q = (value?: string): AskUserQuestion[] => [
+    { question: 'Which WhatsApp number should I link?', input: 'phone', ...(value ? { value } : {}), options: [{ label: 'Use a QR code' }, { label: 'Not now' }], multiSelect: false },
+  ];
+
+  it('keeps Continue locked until the number fits the country, then sends it with its prefix', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<AskUserCard requestId="req-tel" questions={PHONE_Q()} onSubmit={onSubmit} />);
+    const country = screen.getByRole('combobox', { name: 'Country' }) as HTMLSelectElement;
+    const field = screen.getByRole('textbox', { name: 'Phone number' });
+    const go = screen.getByRole('button', { name: 'Continue' });
+    // The prefix is picked by the person, never guessed from the computer's language.
+    expect(country.value).toBe('');
+    await user.type(field, '0712 345 678');
+    expect((go as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Choose the country first/)).toBeTruthy();
+    await user.clear(field);
+    await user.selectOptions(country, 'RO');
+    // 11 digits where Romania has 9 (after the 0): locked, and it says why.
+    await user.type(field, '07123456789');
+    expect((go as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Too long for a Romania number/)).toBeTruthy();
+    await user.clear(field);
+    // Digits typed into the field are the number, not quick picks of option 1 or 2.
+    await user.type(field, '0712 345 678');
+    expect((go as HTMLButtonElement).disabled).toBe(false);
+    await user.click(go);
+    expect(onSubmit).toHaveBeenCalledWith([{ question: 'Which WhatsApp number should I link?', selected: ['+40712345678'] }]);
+    expect(screen.queryByText('Other…')).toBeNull();
+  });
+
+  it('starts from the number saved last time, so a wrong one can be fixed', () => {
+    render(<AskUserCard requestId="req-tel2" questions={PHONE_Q('+40712345678')} onSubmit={vi.fn()} />);
+    expect((screen.getByRole('combobox', { name: 'Country' }) as HTMLSelectElement).value).toBe('RO');
+    expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('0712 345 678');
+  });
+});
+
+// OpenUI loads cold in 9-10 s under jsdom and went past the 20 s wait below in the full run on a busy machine
+// (29 Nov). Loaded once here (a file-wide hook), the form tests wait only for the form to draw.
+beforeAll(async () => { await import('../OpenUiView'); }, 120_000);
+
+it('draws a show_form form and answers with its button and the edited values', async () => {
+  const question = 'Check the invoice before I send it';
+  const submit = vi.fn();
+  render(<AskUserCard requestId="form" questions={[{
+    question, multiSelect: false, options: [], preview: '- Amount (EUR): 450',
+    form: {
+      ui: [
+        'root = Card([form])',
+        '$amount = "450"',
+        'form = Form("invoice", buttons, [amount])',
+        'amount = FormControl("Amount (EUR)", Input("amount", "0", "number", null, $amount))',
+        'buttons = Buttons([Button("Send invoice", @ToAssistant("Send invoice"), "primary")])',
+      ].join('\n'),
+    },
+  }]} onSubmit={submit} onCancel={vi.fn()} />);
+  const send = await screen.findByRole('button', { name: 'Send invoice' }, { timeout: 20_000 });
+  // The words-only copy is for the web app and phones, not shown next to the form.
+  expect(screen.queryByText('- Amount (EUR): 450')).toBeNull();
+  expect(screen.queryByText('Other…')).toBeNull();
+  await userEvent.click(send);
+  expect(submit).toHaveBeenCalledTimes(1);
+  const [[answers]] = submit.mock.calls;
+  expect(answers[0].selected).toEqual(['Send invoice']);
+  // OpenUI's raw state goes back whole; the engine reads each field out of it
+  // against the program (show-form.ts), untouched prefilled values included.
+  expect(JSON.parse(answers[0].customText)).toMatchObject({ $amount: '450' });
+  // OpenUI's library takes ~9 s to load under jsdom (88 s once in a full parallel run on a
+  // busy machine, 28 Nov); in the app it is a lazy chunk.
+}, 120_000);
+
+it('sends a form with a required date once a day is picked, as that calendar day', async () => {
+  // Darius, 28 Nov: the date was filled and "This field is required" stayed, so the form could not go.
+  // The calendar floats with floating-ui, which watches its size; jsdom has no ResizeObserver.
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  const submit = vi.fn();
+  render(<AskUserCard requestId="date" questions={[{
+    question: 'Pick a delivery day', multiSelect: false, options: [],
+    form: {
+      ui: [
+        'root = Card([form])',
+        'form = Form("order", buttons, [due])',
+        'due = FormControl("Delivery day", DatePicker("due", "single", {required: true}))',
+        'buttons = Buttons([Button("Send", @ToAssistant("Send"), "primary")])',
+      ].join('\n'),
+    },
+  }]} onSubmit={submit} onCancel={vi.fn()} />);
+  await userEvent.click(await screen.findByText('Select a date', {}, { timeout: 20_000 }));
+  await userEvent.click(screen.getAllByRole('button').find((b) => b.textContent === '16')!);
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText('This field is required')).toBeNull();
+  expect(submit).toHaveBeenCalledTimes(1);
+  const sent = JSON.parse(submit.mock.calls[0][0][0].customText);
+  // The day on the calendar, not a UTC instant (which reads as the 15th east of London).
+  expect(JSON.stringify(sent)).toMatch(/"\d{4}-\d{2}-16"/);
+}, 60_000);

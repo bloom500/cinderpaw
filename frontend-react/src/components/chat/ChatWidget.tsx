@@ -2,11 +2,17 @@ import {
   Calendar, Check, Clock, FileText, Home, Info, Link, MapPin, Star, Tag, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-shell';
 import { cn } from '@/lib/utils';
 import type { WidgetData, WidgetIcon } from '@/lib/widgets';
+import { ZoomableImage } from './ZoomableImage';
+import { WhatsappPairCard } from './WhatsappPairCard';
+import type { OpenUiAction } from './OpenUiView';
+
+// show_ui: OpenUI's library loads only when a reply draws with it.
+const OpenUiView = lazy(() => import('./OpenUiView'));
 
 /** The fixed icon set `show_widget` names (WIDGET_ICONS in the sidecar). */
 const ICON: Record<WidgetIcon, LucideIcon> = {
@@ -63,7 +69,7 @@ function openLink(url: string) {
  * Card and column pictures are files the engine fetched and keeps
  * (`imageFile`); the app never loads a remote image itself.
  */
-export function ChatWidget({ w }: { w: WidgetData }) {
+export function ChatWidget({ w, onPick }: { w: WidgetData; onPick?: (text: string) => void }) {
   switch (w.kind) {
     case 'facts':
       return (
@@ -202,9 +208,41 @@ export function ChatWidget({ w }: { w: WidgetData }) {
           <p className="text-sm text-text-primary">{w.text}</p>
         </div>
       );
+    case 'photos': {
+      // What the agent hands over, in squircles (Darius, 27 Oct: like Claude's
+      // gallery of finished pictures). One picture is shown whole; several are
+      // square tiles, up to four a row, each opening full size. `corner-shape`
+      // is Chromium's; elsewhere the same radius is a plain rounded square.
+      const one = w.items.length === 1;
+      const squircle = 'rounded-[22%] [corner-shape:squircle]';
+      return (
+        <div>
+          {w.title && <Title>{w.title}</Title>}
+          <div
+            className={cn('grid gap-2', one ? 'max-w-md' : 'grid-cols-2')}
+            style={one ? undefined : { gridTemplateColumns: `repeat(${Math.min(w.items.length, 4)}, minmax(0, 1fr))` }}
+            data-testid="photo-gallery"
+          >
+            {w.items.map((it, i) => (
+              <figure key={i} className="min-w-0">
+                <ZoomableImage
+                  src={convertFileSrc(it.imageFile)}
+                  alt={it.title ?? `Picture ${i + 1}`}
+                  className={one ? undefined : 'w-full'}
+                  thumbClassName={one ? 'block max-h-96 max-w-full rounded-3xl [corner-shape:squircle]' : `block aspect-square w-full object-cover ${squircle}`}
+                />
+                {it.title && <figcaption className="mt-1.5 truncate text-center text-2xs text-text-muted">{it.title}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </div>
+      );
+    }
     case 'followups':
       // Drawn at the end of the reply as chips (FollowUps), never in place.
       return null;
+    case 'whatsapp_pair':
+      return <WhatsappPairCard />;
     case 'list':
       return (
         <div className={CARD}>
@@ -214,5 +252,27 @@ export function ChatWidget({ w }: { w: WidgetData }) {
           </ul>
         </div>
       );
+    case 'openui':
+      return (
+        <Suspense fallback={<div className={cn(CARD, 'h-24 animate-pulse')} aria-label="Drawing" />}>
+          <OpenUiView ui={w.ui} onAction={onPick ? (a) => onPick(pickText(a)) : undefined} />
+        </Suspense>
+      );
   }
+}
+
+/**
+ * A `show_ui` button's text for the message box, like a follow-up chip: its
+ * message, and the values of any field in it, so the person sees what they send.
+ */
+function pickText({ message, state }: OpenUiAction): string {
+  const values = Object.entries(state).flatMap(([key, v]) =>
+    key.startsWith('$')
+      ? [[key.slice(1), v] as const]
+      : v && typeof v === 'object'
+        ? Object.entries(v as Record<string, { value?: unknown }>).map(([name, f]) => [name, f?.value] as const)
+        : [],
+  ).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  const said = values.map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(', ');
+  return said ? `${message} (${said})` : message;
 }

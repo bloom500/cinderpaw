@@ -36,6 +36,9 @@ const CORE = [
   "show_widget",
   // `heads_up` (19 Oct): "Something you should know", core and in ALWAYS_TOOLS.
   "heads_up",
+  // `show_form` and `show_ui` (28 Nov): OpenUI forms and charts, core and in ALWAYS_TOOLS.
+  "show_form",
+  "show_ui",
 ];
 
 describe("classifyToolIntents", () => {

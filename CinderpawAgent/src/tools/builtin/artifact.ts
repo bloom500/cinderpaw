@@ -57,7 +57,10 @@ import {
   PDF_MAX_BYTES,
 } from "../../artifacts/pdf.ts";
 import { docxReplace, docxText, isDocx } from "../../artifacts/docx.ts";
+import { readScan } from "../../artifacts/scan-ocr.ts";
 import { ArtifactExporter, EXPORT_FORMATS, artifactFile, isExportAs } from "../../artifacts/export.ts";
+import type { ArtifactPreviewServer } from "../../artifacts/preview.ts";
+import { openInBrowser } from "../../egress/mcp-oauth.ts";
 import { transportFor, type OutboundFile } from "../../transports/registry.ts";
 import {
   ensureWorkspace,
@@ -212,6 +215,22 @@ export function withDateline(markdown: string, name: string, at = new Date()): s
   return `${title[0].trimEnd()}\n\n${line}\n\n${markdown.slice(title[0].length).replace(/^\n+/, "")}`;
 }
 
+const encodedExtensions = new Set(".mp4 .m4v .mov .avi .mkv .webm .mp3 .wav .ogg .flac .aac .png .jpg .jpeg .gif .webp .avif .bmp .ico .pdf .doc .docx .xls .xlsx .ppt .pptx .zip .gz .7z .rar .exe .dll .wasm .glb".split(" "));
+
+function authoredTextError(kind: ArtifactKind, title: string, content: string): string | undefined {
+  const ext = kind === "file" || kind === "code" ? titleExtension(title) : null;
+  if (ext && encodedExtensions.has(ext)) {
+    return `A ${ext} file needs encoded bytes. Generate or import the actual file, or choose a text format.`;
+  }
+  if (kind === "json" || ext === ".json") {
+    try { JSON.parse(content); }
+    catch { return "The JSON cannot be read. Correct its syntax and save again."; }
+  }
+  return undefined;
+}
+
+const checkAppAction = " Call artifact_preview and open its app link with the browser tool. Before reporting completion, exercise its main local action with sample input. For a visible text result, call artifact_preview again with expected_text matching the expected changed output. For a visual result or non-interactive design, inspect a screenshot. Fix errors with artifact_edit and repeat. If verification is unavailable, report it as unverified.";
+
 export function createArtifactCreateTool(deps: ArtifactToolDeps): Tool {
   const manifest: ToolManifest = {
     name: "artifact_create",
@@ -314,6 +333,8 @@ export function createArtifactCreateTool(deps: ArtifactToolDeps): Tool {
         };
       }
 
+      const invalid = authoredTextError(kind, title, content);
+      if (invalid) return { ok: false, error: "bad_args", content: invalid };
       const checked = kind === "board" ? boardContent(content, title) : null;
       if (checked?.error) return { ok: false, error: "bad_args", content: checked.error };
       const prose = kind === "markdown" ? withDateline(content, loadUserConfig().userName) : content;
@@ -339,6 +360,11 @@ export function createArtifactCreateTool(deps: ArtifactToolDeps): Tool {
       const pdfNote = forPdf
         ? ` This IS the PDF that was asked for, and it is done: shown formatted in the panel, and the Download PDF button on its card saves it as a PDF of ${pages} page${pages === 1 ? "" : "s"} (counted from the file). Do not export or check it again; tell the person it is ready. To change it, edit this artifact.`
         : "";
+      // A page the agent has never seen is a page it cannot call done (3 Nov):
+      // it used to write a voxel scene once and stop, with no way to look at it.
+      const lookNote = a.kind === "app" || a.kind === "html"
+        ? checkAppAction
+        : "";
       const warning = blank.length > 0
         ? ` WARNING: these characters have no glyph in the bundled font and will be BLANK on the page: ${blank.slice(0, 20).join("")}. Tell the user, and offer a markdown or document artifact instead, which has no such limit.`
         : "";
@@ -346,8 +372,8 @@ export function createArtifactCreateTool(deps: ArtifactToolDeps): Tool {
         ok: true,
         // The id is for later edits. Haiku read it out ("artifact id 541d8f5f-…")
         // together with how the tool counted pages (24 Oct): noise to a person.
-        content: `Created ${forPdf ? "the PDF" : a.kind} "${a.title}" — id ${a.id} (v1, ${a.bytes} bytes).${pdfNote}${warning}${checked?.note ?? ""} Its card is already in the chat: do not write the id, or how a tool reported it, in your reply.`,
-        data: { id: a.id, kind: a.kind, title: a.title, version: a.version },
+        content: `Created ${forPdf ? "the PDF" : a.kind} "${a.title}" — id ${a.id} (v1, ${a.bytes} bytes).${pdfNote}${lookNote}${warning}${checked?.note ?? ""} Its card is already in the chat: do not write the id, or how a tool reported it, in your reply.`,
+        data: { id: a.id, kind: a.kind, title: a.title, version: a.version, ...(lookNote ? { verification: "unverified" } : {}) },
       };
     },
   };
@@ -435,9 +461,16 @@ export function createArtifactReadTool(deps: ArtifactToolDeps): Tool {
         if (bytes === null) {
           return { ok: false, error: "not_found", content: `Artifact ${id} has no version ${String(version)}.` };
         }
-        const text = await pdfText(bytes);
+        let text = await pdfText(bytes);
+        if (!text) {
+          // A scan: read its page images on this computer (artifacts/scan-ocr.ts).
+          const scan = await readScan(bytes);
+          text = "text" in scan
+            ? `(Scanned PDF, read by OCR on this computer: a few letters may be wrong.)\n${scan.text}`
+            : `(This PDF has no extractable text: it is likely a scan, and ${scan.error}.)`;
+        }
         const fields = await pdfFields(bytes).catch(() => []);
-        const parts = [text || "(This PDF has no extractable text: it may be a scan.)"];
+        const parts = [text];
         if (fields.length > 0) {
           parts.push(
             "Form fields (fill with artifact_edit `fields`):\n" +
@@ -543,6 +576,9 @@ export function createArtifactEditTool(deps: ArtifactToolDeps): Tool {
       if (!id) return { ok: false, error: "bad_args", content: "artifact_edit: 'id' is required." };
       const existing = artifactInScope(deps, id);
       if (!existing) return { ok: false, error: "not_found", content: `No artifact with id ${id}.` };
+      const verifyApp = existing.kind === "app" || existing.kind === "html";
+      const verification = verifyApp ? { verification: "unverified" } : {};
+      const nextCheck = verifyApp ? checkAppAction : "";
 
       if (typeof args.rollback_to === "number") {
         const rolled = deps.store.rollback(id, args.rollback_to, ctx.sessionId);
@@ -555,8 +591,8 @@ export function createArtifactEditTool(deps: ArtifactToolDeps): Tool {
         }
         return {
           ok: true,
-          content: `Restored "${rolled.title}" to the content of v${args.rollback_to}, saved as v${rolled.version}.`,
-          data: { id, version: rolled.version, title: rolled.title, kind: rolled.kind },
+          content: `Restored "${rolled.title}" to the content of v${args.rollback_to}, saved as v${rolled.version}.${nextCheck}`,
+          data: { id, version: rolled.version, title: rolled.title, kind: rolled.kind, ...verification },
         };
       }
 
@@ -660,13 +696,15 @@ export function createArtifactEditTool(deps: ArtifactToolDeps): Tool {
             data: { id, version: updated!.version, title: updated!.title, kind: updated!.kind },
           };
         }
+        const invalid = authoredTextError(existing.kind, existing.title, args.content);
+        if (invalid) return { ok: false, error: "bad_args", content: invalid };
         const board = existing.kind === "board" ? boardContent(args.content, existing.title) : null;
         if (board?.error) return { ok: false, error: "bad_args", content: board.error };
         const updated = deps.store.write(id, board?.text ?? args.content, ctx.sessionId, note ?? "rewrote");
         return {
           ok: true,
-          content: `Rewrote "${updated!.title}" — now v${updated!.version} (${updated!.bytes} bytes).${board?.note ?? ""}`,
-          data: { id, version: updated!.version, title: updated!.title, kind: updated!.kind },
+          content: `Rewrote "${updated!.title}" — now v${updated!.version} (${updated!.bytes} bytes).${board?.note ?? ""}${nextCheck}`,
+          data: { id, version: updated!.version, title: updated!.title, kind: updated!.kind, ...verification },
         };
       }
 
@@ -696,13 +734,15 @@ export function createArtifactEditTool(deps: ArtifactToolDeps): Tool {
       // silently rewrites a document in ten places the user never looked at.
       const next = current.replace(find, replace);
       // A board is JSON: an edit that breaks it is refused here, not drawn as a blank later.
+      const invalid = authoredTextError(existing.kind, existing.title, next);
+      if (invalid) return { ok: false, error: "bad_args", content: invalid };
       const board = existing.kind === "board" ? boardContent(next, existing.title) : null;
       if (board?.error) return { ok: false, error: "bad_args", content: board.error };
       const updated = deps.store.write(id, board?.text ?? next, ctx.sessionId, note ?? "edited");
       return {
         ok: true,
-        content: `Edited "${updated!.title}" — now v${updated!.version} (${updated!.bytes} bytes).${board?.note ?? ""}`,
-        data: { id, version: updated!.version, title: updated!.title, kind: updated!.kind },
+        content: `Edited "${updated!.title}" — now v${updated!.version} (${updated!.bytes} bytes).${board?.note ?? ""}${nextCheck}`,
+        data: { id, version: updated!.version, title: updated!.title, kind: updated!.kind, ...verification },
       };
     },
   };
@@ -945,6 +985,88 @@ function humanSize(bytes: number): string {
  * sentence saying where the artifact is. Silence is the failure this product
  * has already shipped too often. No bytes leave in that case, so it does not ask.
  */
+/**
+ * Open a page artifact at a link on this computer, for the agent to look at
+ * and, when asked, in the person's own browser. The serving and its sandbox
+ * live in `artifacts/preview.ts`; nothing here leaves the machine.
+ */
+export function createArtifactPreviewTool(
+  deps: Pick<ArtifactToolDeps, "db" | "store"> & { preview: ArtifactPreviewServer },
+): Tool {
+  const manifest: ToolManifest = {
+    name: "artifact_preview",
+    description:
+      "Open an app or html artifact as a real web page, at a link that works only on " +
+      "this computer. Use it to LOOK at what you built: open the link with the browser " +
+      "tool and take a screenshot. Errors in the page show in a red strip at the top. " +
+      "Fix with artifact_edit, reload, look again. Pass show_person: true to also open " +
+      "it in the person's own browser, when they are at this computer.",
+    permissions: [],
+    networkAccess: false,
+  };
+  const opened = new Map<string, { id: string; version: number; own: string }>();
+  return {
+    manifest,
+    parameters: {
+      id: { type: "string", description: "The artifact id.", required: true },
+      expected_text: { type: "string", description: "After exercising the main action, check its expected visible result in the current preview.", required: false },
+      show_person: {
+        type: "boolean",
+        description: "Also open it in the person's default browser.",
+        required: false,
+      },
+    },
+    async execute(args, ctx) {
+      const id = typeof args.id === "string" ? args.id.trim() : "";
+      if (!id) return { ok: false, error: "bad_args", content: "artifact_preview: 'id' is required." };
+      const a = artifactInScope(deps, id);
+      if (!a) return { ok: false, error: "not_found", content: `No artifact with id ${id}.` };
+      if (args.expected_text !== undefined) {
+        const expected = typeof args.expected_text === "string" && args.expected_text.trim();
+        if (!expected) return { ok: false, error: "bad_args", content: "Give the visible text expected after the action." };
+        const prior = opened.get(ctx.sessionId);
+        if (prior?.id !== a.id || prior.version !== a.version) {
+          return { ok: false, error: "stale_preview", content: "Open this version with artifact_preview and repeat the action." };
+        }
+        if (!ctx.desktopControl) return { ok: false, error: "unverified", content: "The desktop browser is unavailable. The result is unverified." };
+        try {
+          const page = await ctx.desktopControl.request("browser.snapshot", {}, ctx.sessionId) as { ok?: boolean; url?: string; text?: string };
+          if (page?.ok === false || page?.url?.split("#")[0] !== prior.own || deps.store.get(id)?.version !== prior.version) {
+            return { ok: false, error: "stale_preview", content: "Open the current app preview and repeat the action." };
+          }
+          if (!page.text?.includes(expected) || page.text.includes("Cinderpaw preview error: ")) {
+            return { ok: false, error: "check_failed", content: "The preview reported an error or the expected result was absent. Inspect the page, fix the app and repeat the check." };
+          }
+          return { ok: true, content: "The expected text is visible in the tested version.", data: { id, version: prior.version, check: "expected_text_visible" } };
+        } catch {
+          return { ok: false, error: "unverified", content: "Could not read the preview from the desktop browser. The result is unverified." };
+        }
+      }
+      let url: string;
+      try {
+        url = await deps.preview.url(a);
+      } catch (err) {
+        return { ok: false, error: "not_previewable", content: `artifact_preview: ${String((err as Error).message ?? err)}` };
+      }
+      if (args.show_person === true) openInBrowser(url);
+      // Two links: the page alone for the agent, where a snapshot reaches the
+      // page's own buttons (inside our frame it saw only ours), and the framed
+      // page for the person.
+      const own = `${url}/app`;
+      opened.set(ctx.sessionId, { id, version: a.version, own });
+      return {
+        ok: true,
+        content:
+          `Open ${own} with the browser tool: it is the page alone, so a snapshot shows its own buttons and you can click them to test it; ` +
+          `errors show in a red strip at the top. ` +
+          `The link for the person, with Cinderpaw's frame around it: ${url}${args.show_person === true ? " (opened in their browser)" : ""}. ` +
+          "Both always show the current version, so reload after an edit. They stop working when Cinderpaw restarts.",
+        data: { id, url, own, title: a.title },
+      };
+    },
+  };
+}
+
 export function createArtifactSendTool(deps: { db: Database; store: ArtifactStore; delivery: FileDelivery }): Tool {
   const manifest: ToolManifest = {
     name: "artifact_send",

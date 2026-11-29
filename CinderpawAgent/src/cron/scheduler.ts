@@ -21,7 +21,8 @@
  */
 
 import { nextRunAt } from "./schedule.ts";
-import { verifyWatch } from "./watch.ts";
+import { checkWatch } from "./watch.ts";
+import { quietHour } from "../core/nudges.ts";
 import { deliverCron, type CronDeliveryContext } from "./delivery.ts";
 import type {
   CronJob,
@@ -89,6 +90,10 @@ export interface CronSchedulerConfig {
    * the run-history table.
    */
   onJobError?: (job: CronJob, message: string) => void;
+  /** Runs at the start of every tick: work that must happen while the person is away rides it. */
+  onTick?: (now: number) => void;
+  /** When watches do not check. Default 22:00-08:00 local; tests on the real clock pin it. */
+  watchQuiet?: (at: number) => boolean;
 }
 
 const DEFAULT_TICK_MS = 30_000;
@@ -115,6 +120,8 @@ export class CronScheduler {
   readonly #catchUpOnStart: boolean;
   readonly #stopJob: CronSchedulerConfig["stopJob"];
   readonly #limit: CronSchedulerConfig["limit"];
+  readonly #onTick: CronSchedulerConfig["onTick"];
+  readonly #watchQuiet: (at: number) => boolean;
 
   #timer: ReturnType<typeof setTimeout> | null = null;
   #running = false;
@@ -133,6 +140,8 @@ export class CronScheduler {
     this.#catchUpOnStart = config.catchUpOnStart ?? false;
     this.#stopJob = config.stopJob;
     this.#limit = config.limit;
+    this.#onTick = config.onTick;
+    this.#watchQuiet = config.watchQuiet ?? quietHour;
   }
 
   /** Start the timer. Idempotent. */
@@ -177,18 +186,25 @@ export class CronScheduler {
     this.#inflight = true;
     try {
       const now = this.#now();
-      const due = this.#repo.list().filter((j) => {
-        if (!j.enabled) return false;
-        if (j.expiresAt !== undefined && now.getTime() >= j.expiresAt) return true;
-        if (j.nextRunMs == null) return false;
-        return j.nextRunMs <= now.getTime();
-      });
-      for (const job of due) {
-        if (job.expiresAt !== undefined && now.getTime() >= job.expiresAt) {
+      try { this.#onTick?.(now.getTime()); } catch { /* never stops the tasks */ }
+      for (const job of this.#repo.list()) {
+        if (!job.enabled) continue;
+        const at = this.#now().getTime();
+        if (job.expiresAt !== undefined && at >= job.expiresAt) {
           this.#skip(job, "expired", "Watch expired. Renew it to continue checking.");
           continue;
         }
-        if (this.#catchUpOnStart && (job.kind === "agent" || job.delivery.kind !== "chat") && job.nextRunMs! <= this.#startedAt) {
+        if (job.nextRunMs == null) {
+          // Older builds left incomplete one-shots enabled with no next run.
+          // Surface the existing Resume action without replaying past work at boot.
+          if (job.schedule.kind === "at" && job.history.at(-1)?.status === "incomplete") {
+            this.#skip(job, "skipped", "The previous attempt was incomplete. Resume to run it again.");
+          }
+          continue;
+        }
+        if (job.nextRunMs > at) continue;
+        if (job.kind === "watch" && this.#watchQuiet(at)) continue;
+        if (this.#catchUpOnStart && (job.kind === "agent" || job.delivery.kind !== "chat") && job.nextRunMs <= this.#startedAt) {
           // A repeating task just waits for its next time: closing the app at
           // night must not switch "every weekday at 9" off (24 Oct review). A
           // one-off is never replayed on its own; Resume runs it.
@@ -244,18 +260,25 @@ export class CronScheduler {
     let record: CronRunRecord;
     let content: string | undefined;
     let running: Promise<CronRunOutcome> | undefined;
+    let watchProof: CronRunRecord["proof"];
+    // A one-shot that will try again says nothing yet: its last try reports and delivers.
+    let retrying = false;
     if (!this.#repo.claimRun(job, startedAt, computeNext(job, from))) return;
 
     try {
       if (job.kind === "watch") {
         if (!job.watch || !this.#watchFetch) throw new Error("Watch source verification is unavailable");
-        const proof = await verifyWatch(job.watch, this.#watchFetch(job), startedAt);
-        const result = proof ? `Verified on ${proof.sourceUrl}:\n“${proof.excerpt}”` : "Checked source; expected text is not present yet.";
-        if (!this.#repo.updateAfterRun(job.id, startedAt, computeNext(job, this.#now()), {runAt:startedAt,status:proof ? "success" : "waiting",durationMs:this.#now().getTime()-startedAt,result,proof,costUsd:0}, 0, job.updatedAt)) return;
-        if (proof) {
-          this.#repo.setEnabled(job.id, false);
-          await this.#deliver(job.delivery, result, job, {emit:()=>{},fetch:globalThis.fetch});
+        const { proof, result, price } = await checkWatch(job.watch, this.#watchFetch(job), startedAt);
+        watchProof = proof;
+        if (this.#repo.get(job.id)?.updatedAt === job.updatedAt) {
+          if (price !== undefined) this.#repo.addPrice(job.id, startedAt, price);
+          if (proof) await this.#deliver(job.delivery, result, job, {emit:()=>{},fetch:globalThis.fetch});
         }
+        const current = this.#repo.updateAfterRun(job.id, startedAt, computeNext(job, this.#now()), {
+          runAt: startedAt, status: proof ? "success" : "waiting", durationMs: this.#now().getTime()-startedAt,
+          result, proof, costUsd: 0,
+        }, 0, job.updatedAt);
+        if (current && proof) this.#repo.setEnabled(job.id, false);
         return;
       }
       running = this.#runJob(job);
@@ -275,21 +298,24 @@ export class CronScheduler {
         result: content.slice(0, 2_000),
         costUsd: outcome.costUsd ?? 0,
       };
+      const completedAt = this.#now();
+      const once = job.schedule.kind === "at";
+      // Not after the weekly limit stopped it: the limit is still reached (28 Nov).
+      const retryOnce = once && !outcome.finished && !outcome.budgetExceeded && job.retryCount < job.maxRetries;
+      retrying = retryOnce;
       const current = this.#repo.updateAfterRun(
         job.id,
         startedAt,
-        computeNext(job, this.#now()),
+        retryOnce ? completedAt.getTime() + Math.max(1, this.#tickMs) : computeNext(job, completedAt),
         record,
         outcome.finished ? 0 : job.retryCount + 1,
         job.updatedAt,
       );
       if (!current) return;
-      // A one-shot that did not finish stays enabled, so the next tick picks it
-      // up again instead of silently consuming a task that was never done.
-      if (job.schedule.kind === "at" && outcome.finished) {
+      if (once && !retryOnce) {
         this.#repo.setEnabled(job.id, false);
       }
-      if (!outcome.finished) {
+      if (!outcome.finished && !retryOnce) {
         try {
           this.#onJobError?.(job, `run did not finish — the task is incomplete`);
         } catch {
@@ -317,6 +343,7 @@ export class CronScheduler {
         status: err instanceof CronTimeoutError ? "timeout" : "failed",
         durationMs: this.#now().getTime() - startedAt,
         error: String(err).slice(0, 500),
+        ...(watchProof && { proof: watchProof }),
       };
       const current = this.#repo.updateAfterRun(
         job.id,
@@ -339,7 +366,7 @@ export class CronScheduler {
     // Deliver on success AND on an incomplete run: partial work the user can
     // read and act on beats silence. A `failed`/`timeout` run has no meaningful
     // content — its text is an error string, already surfaced via onJobError.
-    if ((record.status === "success" || record.status === "incomplete") && content != null) {
+    if ((record.status === "success" || record.status === "incomplete") && content != null && !retrying) {
       // Delivery is fire-and-forget here; failures update the run
       // record via the deliver helper (it emits an error event).
       try {

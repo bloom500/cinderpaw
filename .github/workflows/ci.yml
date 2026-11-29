@@ -171,7 +171,11 @@ jobs:
   # same prerequisites release.yml installs, minus the bundling.
   rust:
     name: rust / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    # `runner` pins the image without renaming the check (`rust / windows-latest` stays the same name).
+    runs-on: ${{ matrix.runner || matrix.os }}
+    # A healthy run takes 5-25 min. On 6 Nov the Windows test binary hung with
+    # no output and the job sat until GitHub's 6 h limit; fail fast instead.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -188,6 +192,9 @@ jobs:
           - os: ubuntu-22.04
             features: ""
           - os: windows-latest
+            # windows-latest moved to Visual Studio 2026, and espeak-rs-sys (piper) no longer compiles there
+            # (unistd.h: C1017, 29 Nov). release.yml was already pinned to windows-2022 for its generator.
+            runner: windows-2022
             features: "--features cinderpaw/piper,cinderpaw/kokoro"
           # Desktop control has a macOS backend (osascript) that nothing else
           # compiles or runs; see the live step below.
@@ -219,8 +226,15 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # prefix-key starts a fresh cache: the cmake crate configures llama.cpp
+      # only when no CMakeCache.txt exists, so a restored one kept a Homebrew
+      # OpenSSL path that no longer exists ('openssl/err.h' not found, 1 Nov) and
+      # never saw CMAKE_DISABLE_FIND_PACKAGE_OpenSSL (.cargo/config.toml).
+      # Bump it again whenever a CMAKE_* setting there changes.
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-rust
 
       - name: Install sidecar dependencies
         working-directory: CinderpawAgent
@@ -232,9 +246,19 @@ jobs:
         run: node scripts/build-sidecar.mjs
 
       # Produces frontend-react/dist (frontendDist).
+      # The heap: `vite build` ran out of Node's default one on macOS (29 Nov), as in release.yml.
       - name: Build frontend
         working-directory: frontend-react
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm ci && npm run build
+
+      # ort-sys 2.0.0-rc.12 links its DLLs into <dir>, <dir>/examples and <dir>/deps and panics when a
+      # folder is missing (now that the runner can make symlinks; see release.yml, 29 Nov).
+      - name: Folders ort-sys links into (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force target/debug/examples, target/debug/deps, target/debug/build/examples, target/debug/build/deps | Out-Null
 
       - name: cargo test
         run: cargo test --workspace ${{ matrix.features }}

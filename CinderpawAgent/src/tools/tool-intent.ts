@@ -71,12 +71,22 @@ export const ALWAYS_TOOLS: readonly string[] = [
   "list_tools",
   "load_tool",
   "ask_user",
+  // ask_user's sibling for several values at once (an invoice to check, a time to pick).
+  "show_form",
+  // OpenUI's charts, tables and cards in a reply; the long piece list is behind guide: true.
+  "show_ui",
   "todo_write",
   // The chat's widgets (facts, checklist, table, ...): an answer of any intent
   // can want one, and a drawer round trip would make the model skip it.
   "show_widget",
   // "Something you should know": found mid-task, in any kind of task.
   "heads_up",
+  // The team, once there is one (these exist only after a teammate is hired, so an install with no team
+  // pays nothing). Matched by words like "delegate" or "teammate" before, which nobody says: a dental
+  // clinic owner asked in Romanian for a site audit and a competitor study with 8 teammates hired, and
+  // Cubby did it all alone because it could not see the tools to ask Rook and Scout (Darius, 24 Nov).
+  "cowork_team",
+  "cowork_send",
 ];
 
 /**

@@ -58,6 +58,29 @@ describe("classifyToolCall (deterministic)", () => {
     expect(classifyToolCall("web_search", { query: "anything" })).toBeNull();
     expect(classifyToolCall("read_file", { path: "/etc/hosts" })).toBeNull();
   });
+
+  test("a website tool that changes the site asks first (publish); one that reads does not", () => {
+    for (const tool of ["mcp_ManageWixSite", "mcp_wp_update_post", "mcp_upsert_theme_files", "mcp_publish_theme", "mcp_createPage"]) {
+      expect(classifyToolCall(tool, {})?.approvalClass).toBe("publish");
+    }
+    for (const tool of ["mcp_wp_get_settings", "mcp_list_posts", "mcp_get_theme_files", "mcp_searchProducts"]) {
+      expect(classifyToolCall(tool, {})).toBeNull();
+    }
+    expect(classifyToolCall("mcp_wp_update_post", {})?.description).toBe("Make a change: wp update post");
+  });
+
+  test("a connected service's tool asks unless its name says it only reads (28 Nov: a refund ran unasked)", () => {
+    // Money, mail and a generic API caller: none of them is a "change" verb, all of them act.
+    for (const tool of ["mcp_refund_order", "mcp_cancelOrder", "mcp_fulfill_order", "mcp_send_email", "mcp_CallWixSiteAPI", "mcp_SupportAndFeedback"]) {
+      expect(classifyToolCall(tool, {})?.approvalClass).toBe("publish");
+    }
+    // Reading stays free, also when the read verb is not the first word.
+    for (const tool of ["mcp_ListWixSites", "mcp_SearchWixRESTDocumentation", "mcp_ReadFullDocsArticle", "mcp_wix_site_describe"]) {
+      expect(classifyToolCall(tool, {})).toBeNull();
+    }
+    // A read verb does not excuse a change verb in the same name.
+    expect(classifyToolCall("mcp_get_or_create_customer", {})?.approvalClass).toBe("publish");
+  });
 });
 
 function makeService(opts?: { timeoutMs?: number }) {
@@ -203,6 +226,26 @@ describe("CoworkApprovalService.gate", () => {
       expect(result.block && result.reason).toContain("denied");
       const done = events.at(-1) as Extract<OutboundEvent, { type: "cowork_event" }>;
       expect(done.eventType).toBe("approval_denied");
+    } finally {
+      close();
+    }
+  });
+
+  test("a refusal can carry what the person wants instead, word for word", async () => {
+    // 27 Nov, Darius: on the phone he must be able to write anything, e.g. ask for something
+    // different without a new request. The teammate reads it in the blocked call, in the same turn.
+    const { service, events, close } = makeService();
+    try {
+      const pending = service.gate({
+        tool: "http_request",
+        args: { method: "POST", url: "https://api.example.com/send" },
+        sessionId: "cowork:abc",
+      });
+      service.resolveExternal(requestedId(events), false, "Schimba intai titlul in Oferta de iarna");
+      const result = await pending;
+      expect(result.block).toBe(true);
+      expect(result.block && result.reason).toContain("Schimba intai titlul in Oferta de iarna");
+      expect(result.block && result.reason).toContain("instead");
     } finally {
       close();
     }

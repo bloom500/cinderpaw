@@ -216,6 +216,23 @@ export class SemanticMemory {
         updated_at = excluded.updated_at,
         category = excluded.category
     `);
+    // Older versions changed the current category without closing its history.
+    // updated_at is the last confirmed timestamp for the corrected category.
+    db.transaction(() => {
+      const stale = db.query<{ key: string; value: string; category: string; updated_at: number; id: number }, []>(
+        `SELECT s.key, s.value, s.category, s.updated_at, h.id
+         FROM semantic s JOIN semantic_history h ON h.key = s.key
+         WHERE h.valid_to IS NULL AND h.category <> s.category`
+      ).all();
+      for (const row of stale) this.#appendVersion(row.key, row.value, row.category, row.updated_at, row.id);
+    })();
+  }
+
+  #appendVersion(key: string, stored: string, category: string, now: number, previous?: number): void {
+    const inserted = this.#db.query("INSERT INTO semantic_history (key, value, category, valid_from) VALUES (?, ?, ?, ?)")
+      .run(key, stored, category, now);
+    if (previous !== undefined) this.#db.query("UPDATE semantic_history SET valid_to = ?, superseded_by = ? WHERE id = ?")
+      .run(now, Number(inserted.lastInsertRowid), previous);
   }
 
   /**
@@ -241,11 +258,11 @@ export class SemanticMemory {
       // The current row and its history move together or not at all.
       this.#db.transaction(() => {
         const prev = this.#db
-          .query<{ value: string }, [string]>("SELECT value FROM semantic WHERE key = ?")
+          .query<{ value: string; category: string }, [string]>("SELECT value, category FROM semantic WHERE key = ?")
           .get(storedKey);
         // Re-stating the same value moves `updated_at` and nothing else: a
         // history row per repetition would make every "still true" a change.
-        const changed = !prev || decryptField(prev.value) !== storedValue;
+        const changed = !prev || prev.category !== cat || decryptField(prev.value) !== storedValue;
         this.#upsert.run({ $key: storedKey, $value: stored, $updatedAt: now, $category: cat });
         if (!changed) return;
         const open = this.#db
@@ -253,14 +270,7 @@ export class SemanticMemory {
             "SELECT id FROM semantic_history WHERE key = ? AND valid_to IS NULL ORDER BY id DESC LIMIT 1",
           )
           .get(storedKey);
-        const ins = this.#db
-          .query("INSERT INTO semantic_history (key, value, category, valid_from) VALUES (?, ?, ?, ?)")
-          .run(storedKey, stored, cat, now);
-        if (open) {
-          this.#db
-            .query("UPDATE semantic_history SET valid_to = ?, superseded_by = ? WHERE id = ?")
-            .run(now, Number(ins.lastInsertRowid), open.id);
-        }
+        this.#appendVersion(storedKey, stored, cat, now, open?.id);
       })();
       this.#audit({
         timestamp: Date.now(),
@@ -336,7 +346,7 @@ export class SemanticMemory {
     const rows = this.#db
       .query<HistRow, [number, number]>(
         `SELECT * FROM semantic_history
-         WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?2)
+         WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?2) AND value <> ''
          ORDER BY valid_from DESC`,
       )
       .all(ts, ts);
@@ -453,11 +463,20 @@ export class SemanticMemory {
     const storedKey = scopedKey(scope, key.trim().toLowerCase());
     this.#db.transaction(() => {
       this.#db.query("DELETE FROM semantic WHERE key = ?").run(storedKey);
-      // Forgetting closes the version rather than erasing it: "as of last
-      // week" is still allowed to know what the user has since withdrawn.
+      // "Forget" means every value the fact ever held, not only the current
+      // one: a person who asks to forget a debt must not find it in "as of
+      // last month". One empty row stays, spanning the fact's old lifetime, so
+      // `forgottenSince` still tells the Reflector not to mine it back and
+      // `closedAt` still labels a stale leaf. A replaced value is NOT erased;
+      // only an explicit forget is.
+      const first = this.#db
+        .query<{ from: number | null }, [string]>("SELECT MIN(valid_from) AS \"from\" FROM semantic_history WHERE key = ?")
+        .get(storedKey);
+      this.#db.query("DELETE FROM semantic_history WHERE key = ?").run(storedKey);
+      const now = Date.now();
       this.#db
-        .query("UPDATE semantic_history SET valid_to = ? WHERE key = ? AND valid_to IS NULL")
-        .run(Date.now(), storedKey);
+        .query("INSERT INTO semantic_history (key, value, category, valid_from, valid_to) VALUES (?, '', 'fact', ?, ?)")
+        .run(storedKey, first?.from ?? now, now);
     })();
   }
 
@@ -524,14 +543,15 @@ export class SemanticMemory {
     const all = this.all(scope);
     if (all.length === 0) return [];
 
-    const facts =
+    // The extractor canonicalizes aliases at write time. Distinct keys can
+    // legitimately share a value (for example birthplace and residence).
+    return (
       all.length <= SemanticMemory.MAX_PROMPT_FACTS
         ? all
         : query.trim()
           ? rankByQuery(all, query).slice(0, SemanticMemory.MAX_PROMPT_FACTS)
-          : all.slice(0, SemanticMemory.MAX_PROMPT_FACTS);
-
-    return dedupeByValue(facts);
+          : all.slice(0, SemanticMemory.MAX_PROMPT_FACTS)
+    );
   }
 
   renderForPrompt(scope = "", query = ""): string {
@@ -540,39 +560,6 @@ export class SemanticMemory {
     const lines = facts.map((f) => `- ${f.key}: ${f.value}`).join("\n");
     return `Known facts about the user:\n${lines}`;
   }
-}
-
-/**
- * Drop facts that say the same thing under a different name.
- *
- * `upsert` dedupes on the key, and the extractor's alias table catches the
- * families that recur ("user name" → "name"), but the extractor is a language
- * model: it writes `preferred_daw` one week and `daw_choice` the next, and both
- * rows survive, both are current, and both are rendered. The model then reads
- * the same fact twice and has no way to tell that it is one fact.
- *
- * Done here, at render time, rather than by deleting a row: two keys holding
- * the same value today may hold different values next month, and a write-time
- * merge would have thrown one of them away for good. This costs one pass over
- * at most thirty facts and is undone by simply not calling it.
- *
- * The SHORTER key wins, because `daw` survives the rewrite that `preferred_daw`
- * does not, and because the first one written is usually the plainer one.
- */
-function dedupeByValue(facts: SemanticFact[]): SemanticFact[] {
-  const byValue = new Map<string, SemanticFact>();
-  const order: string[] = [];
-  for (const f of facts) {
-    const norm = f.value.trim().toLowerCase().replace(/\s+/g, " ");
-    const seen = byValue.get(norm);
-    if (!seen) {
-      byValue.set(norm, f);
-      order.push(norm);
-    } else if (f.key.length < seen.key.length) {
-      byValue.set(norm, f);
-    }
-  }
-  return order.map((v) => byValue.get(v)!);
 }
 
 /**

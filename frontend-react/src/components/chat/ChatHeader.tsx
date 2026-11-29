@@ -4,7 +4,11 @@ import { useConversations } from '@/stores/conversations';
 import { useProjects } from '@/stores/projects';
 import { useArtifacts } from '@/stores/artifacts';
 import { useBrowser } from '@/stores/browser';
+import { useUI } from '@/stores/ui';
+import { useContextVisible } from '@/components/artifacts/ContextColumn';
 import { ConversationActions, RenameDialog } from '@/components/items/ItemActions';
+import { ChatSpendControl, supportsSpendingLimit } from './ChatSpendControl';
+import { useCinderpawStore } from '@/stores/cinderpaw';
 
 export function ChatHeader() {
   const currentId = useConversations((s) => s.currentId);
@@ -13,12 +17,15 @@ export function ChatHeader() {
   const project   = useProjects((s) =>
     current ? s.list.find((p) => p.conversation_ids.includes(current.id)) : undefined);
   const [renaming, setRenaming] = useState(false);
-  const contextOpen = useArtifacts((s) => s.panelOpen && s.panelTab === 'context');
-  // The Context tab exists for every chat (spec 7.5); this is its way in.
+  const [spendOpen, setSpendOpen] = useState(false);
+  const canSetLimit = supportsSpendingLimit(useCinderpawStore((s) => s.modelConfig?.base_url));
+  const contextOpen = useContextVisible();
+  // The Context cards are their own column (29 Oct), not an Artifacts tab.
   const toggleContext = () => {
-    if (contextOpen) { useArtifacts.setState({ panelOpen: false }); return; }
+    if (contextOpen) { useUI.getState().setContextOpen(false); return; }
     useBrowser.getState().setPanel(false);
-    useArtifacts.setState({ panelOpen: true, panelTab: 'context' });
+    useArtifacts.setState({ panelOpen: false });
+    useUI.getState().setContextOpen(true);
   };
 
   if (!current) {
@@ -56,6 +63,7 @@ export function ChatHeader() {
         </span>
       )}
       <div data-tauri-drag-region className="flex-1 self-stretch" />
+      <ChatSpendControl key={current.id} sessionId={current.id} open={spendOpen} onOpenChange={setSpendOpen} />
       <button
         type="button"
         aria-label="Chat context"
@@ -71,6 +79,7 @@ export function ChatHeader() {
         side="bottom"
         align="end"
         className="opacity-100 h-8 w-8 p-0 flex items-center justify-center rounded-full border border-border-default"
+        onSpendingLimit={canSetLimit ? () => setSpendOpen(true) : undefined}
       />
       {/* Keyed by chat: the header outlives a switch, and the dialog keeps the
           name it was first given. */}

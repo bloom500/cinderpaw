@@ -32,12 +32,16 @@
  *   - onCancel:   called when the user dismisses the card without answering
  */
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { tauri } from '@/lib/tauri';
 import type { AskUserAnswer, AskUserOption, AskUserQuestion } from '@/stores/askUser';
 import { GooeyCard } from './GooeyCard';
+import { PhoneField } from './PhoneField';
+
+// show_form: OpenUI's library loads only when a form arrives.
+const OpenUiView = lazy(() => import('./OpenUiView'));
 
 interface AskUserCardProps {
   requestId: string;
@@ -55,6 +59,7 @@ export function AskUserCard({
   onCancel,
 }: AskUserCardProps) {
   const isAnswered = answered !== undefined;
+  const canSkip = onCancel && !questions.every((question) => question.fixedOptions);
 
   // One slot per question, in the same order. null = unanswered.
   // After every slot is filled, the auto-submit effect below calls
@@ -125,6 +130,7 @@ export function AskUserCard({
     onSubmit(answers as AskUserAnswer[]);
   }, [answers, isAnswered, onSubmit, questions.length]);
 
+  const isForm = questions.length === 1 && !!questions[0]?.form;
   const body = (
     <div
       className="space-y-4"
@@ -132,7 +138,9 @@ export function AskUserCard({
       role="group"
       aria-label="Agent question"
     >
-      <div className="flex items-center text-2xs uppercase tracking-wider text-text-muted font-medium">
+      {/* A quiet line, not a banner (28 Nov, "prea invaziv"). A form says what
+          it needs in its own header, so it has none: the title would show twice. */}
+      {!isForm && <div className="flex items-center text-xs text-text-muted">
         {/* Waiting on the person, not working: the Claude app's "Needs your
             input" (20 Oct) has a mark of its own, and so does this. */}
         {!isAnswered && (
@@ -144,7 +152,7 @@ export function AskUserCard({
             {answers.filter((a) => a !== null).length} / {questions.length}
           </span>
         )}
-      </div>
+      </div>}
       {questions.map((q, i) => (
         <QuestionBlock
           key={i}
@@ -161,11 +169,14 @@ export function AskUserCard({
           onAnswerMulti={(selections) => {
             handleAnswer(i, { question: q.question, selected: selections });
           }}
+          onAnswerForm={(name, values) => {
+            handleAnswer(i, { question: q.question, selected: [name], customText: JSON.stringify(values) });
+          }}
         />
       ))}
-      {!isAnswered && (onCancel || questions.length > 1) && (
+      {!isAnswered && (canSkip || questions.length > 1) && (
         <div className="flex justify-end gap-2">
-          {onCancel && (
+          {canSkip && (
             <button
               type="button"
               onClick={onCancel}
@@ -206,6 +217,8 @@ interface QuestionBlockProps {
   onAnswerSingle: (label: string) => void;
   /** Multi-select: N labels. Updates the parent's answer slot only. */
   onAnswerMulti: (labels: string[]) => void;
+  /** show_form: the button's message and OpenUI's raw form state (the engine reads the values out of it). */
+  onAnswerForm: (name: string, values: Record<string, unknown>) => void;
 }
 
 function QuestionBlock({
@@ -215,6 +228,7 @@ function QuestionBlock({
   disabled,
   onAnswerSingle,
   onAnswerMulti,
+  onAnswerForm,
 }: QuestionBlockProps) {
   // Local multi-select state — the selection the user is currently
   // building. Single-select questions are fully controlled by the
@@ -275,13 +289,13 @@ function QuestionBlock({
     // an answer the person never chose (17 Sep); the arrows moved focus instead
     // of the caret for the same reason.
     const target = e.target as HTMLElement;
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
     if (e.key === 'Enter' && question.multiSelect) {
       e.preventDefault();
       handleSubmitMulti();
       return;
     }
-    if (e.key === 'Escape' && !question.multiSelect) {
+    if (e.key === 'Escape' && !question.multiSelect && !question.fixedOptions) {
       e.preventDefault();
       setOtherOpen(true);
       return;
@@ -326,16 +340,17 @@ function QuestionBlock({
     >
       {/* The label above, not beside: beside it, every line of the question
           wrapped in a narrow column under nothing (26 Oct, the install card). */}
-      <div className="space-y-1">
+      {/* A form draws its own title (its CardHeader); the question is that same line. */}
+      {!question.form && <div className="space-y-1">
         {question.header && (
           <span className="block text-micro uppercase tracking-wider text-text-muted font-mono">
             {question.header}
           </span>
         )}
         <p className="text-sm text-text-primary font-medium">{question.question}</p>
-      </div>
+      </div>}
 
-      {question.preview && (
+      {question.preview && !question.form && (
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border-default bg-bg-primary p-2 text-xs font-mono text-text-secondary">
           {question.preview}
         </pre>
@@ -347,7 +362,7 @@ function QuestionBlock({
           <Check size={12} className="text-success shrink-0" />
           <span>
             {answer.selected.join(', ')}
-            {answer.customText ? ` (${answer.customText})` : ''}
+            {answer.customText && !question.form ? ` (${answer.customText})` : ''}
           </span>
         </div>
       )}
@@ -357,9 +372,17 @@ function QuestionBlock({
         <SecretField secret={question.secret} onDone={onAnswerSingle} />
       )}
 
+      {/* show_form: the agent's form in place of the options. */}
+      {!disabled && question.form && (
+        <Suspense fallback={<p className="text-xs text-text-muted">Opening the form…</p>}>
+          <OpenUiView ui={question.form.ui} onAction={(a) => onAnswerForm(a.message, a.state)} />
+        </Suspense>
+      )}
+
       {/* Pending: render options */}
-      {!disabled && !question.secret && (
+      {!disabled && !question.secret && !question.form && (
         <div className="space-y-1.5">
+          {question.input === 'phone' && <PhoneField initial={question.value} onSubmit={onAnswerSingle} />}
           {question.options.map((opt, i) => {
             // For single-select, the visual highlight is driven by the
             // parent (so the user sees their pick even before the card
@@ -418,7 +441,7 @@ function QuestionBlock({
           })}
 
           {/* "Other" — implicit 5th option. Opens a text input. */}
-          {!question.multiSelect && (
+          {!question.multiSelect && !question.input && !question.fixedOptions && (
             <OtherInput
               open={otherOpen}
               value={otherText}

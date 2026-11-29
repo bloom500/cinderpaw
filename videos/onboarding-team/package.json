@@ -1,0 +1,13 @@
+{
+  "name": "cinderpaw-onboarding-team",
+  "private": true,
+  "scripts": {
+    "render": "remotion render src/film.tsx MuseumDay --public-dir=public --concurrency=2 --crf=19"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.537",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.537"
+  }
+}

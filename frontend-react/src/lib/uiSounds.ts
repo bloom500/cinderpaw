@@ -9,6 +9,8 @@ const cues = [
   ['task-done', 'Task completed'], ['error', 'Error'],
   ['notification', 'Needs your attention'], ['tool-approved', 'Tool approved'],
   ['cubby-wake', 'Cubby wakes up'], ['cubby-sleep', 'Cubby falls asleep'],
+  ['handoff', 'Cubby asks a teammate'], ['relay', 'A teammate asks another'], ['report', 'A teammate answers'],
+  ['remembered', 'Cubby remembers something'], ['back-online', 'Back online'],
   ['audio-logo', 'Cinderpaw audio logo'],
 ] as const;
 export type UiSoundId = typeof cues[number][0];
