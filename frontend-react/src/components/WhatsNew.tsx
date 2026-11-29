@@ -36,14 +36,14 @@ export const WHATS_NEW_DECIDE_MS = 3_000;
  * second page. `wide` alternates the column widths row by row.
  */
 const RELEASE = {
-  id: '2026-10-25-later',
-  date: 'October 2026',
-  title: 'It can do things later, and it still asks first',
+  id: '2026-11-29-team',
+  date: 'November 2026',
+  title: 'Your AI team is here',
   tiles: [
-    { tone: 'var(--brand)', title: 'Ask it to do something later', shot: '/releases/2026-10-25/later', wide: false },
-    { tone: 'var(--success)', title: 'It watches a page and tells you', shot: '/releases/2026-10-25/watch', wide: true },
-    { tone: 'var(--warning)', title: 'It asks before it pays', shot: '/releases/2026-10-25/pay', wide: true },
-    { tone: 'var(--info)', title: 'Bring everything from OpenClaw or Hermes', shot: '/releases/2026-10-25/import', wide: false },
+    { tone: 'var(--brand)', title: 'Watch your team work', shot: '/releases/2026-11-29/watch', wide: false },
+    { tone: 'var(--success)', title: 'Pick your team on day one', shot: '/releases/2026-11-29/team', wide: true },
+    { tone: 'var(--warning)', title: 'Nothing goes live without your yes', shot: '/releases/2026-11-29/yes', wide: true },
+    { tone: 'var(--info)', title: 'Forms and charts', shot: '/releases/2026-11-29/forms', wide: false },
   ],
   // ponytail: no recap video yet; the "Watch the recap" link appears once this is set.
   recap: null as string | null,
