@@ -113,7 +113,9 @@ export function OnboardingWizard() {
       aria-modal="true"
       aria-labelledby="onboarding-title"
       initial={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.03, filter: 'blur(6px)' }}
+      // No blur: a filter on a full-screen layer re-blurs every pixel each frame, and this exit runs while
+      // the chat mounts behind it, so weak GPUs stuttered at the first moment of the app (29 Nov).
+      exit={{ opacity: 0, scale: 1.03 }}
       transition={SLOW}
     >
       {/* This overlay covers the shell's drag strip; the window needs its own. */}
