@@ -252,6 +252,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force D:/tgt | Out-Null
+          # ort-sys 2.0.0-rc.12 (copy_dylibs) links its DLLs into <dir>, <dir>/examples and <dir>/deps,
+          # and panics ("cannot find the path") when a folder is missing. It only reached the 2nd and 3rd
+          # folder once the runner could make symlinks: before, the copy fallback stopped after the
+          # first (29 Nov, beta.1). Made up front for either <dir> it picks.
+          New-Item -ItemType Directory -Force D:/tgt/release/examples, D:/tgt/release/deps, D:/tgt/release/build/examples, D:/tgt/release/build/deps | Out-Null
           echo "CARGO_TARGET_DIR=D:/tgt" >> $env:GITHUB_ENV
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1
           git config --system core.longpaths true
@@ -353,6 +358,9 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # `vite build` (beforeBuildCommand) ran out of Node's default heap on the macOS runners
+          # (29 Nov, beta.1: "JavaScript heap out of memory" after ~35 s); Windows and Linux passed.
+          NODE_OPTIONS: --max-old-space-size=6144
           # llama.cpp (llama-cpp-sys-2) uses std::filesystem, which needs a
           # macOS 10.15+ deployment target — Tauri's default of 10.13 makes
           # clang reject std::filesystem::path during the CMake build. This is the
@@ -597,6 +605,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force D:/tgt | Out-Null
+          # ort-sys 2.0.0-rc.12 (copy_dylibs) links its DLLs into <dir>, <dir>/examples and <dir>/deps,
+          # and panics ("cannot find the path") when a folder is missing. It only reached the 2nd and 3rd
+          # folder once the runner could make symlinks: before, the copy fallback stopped after the
+          # first (29 Nov, beta.1). Made up front for either <dir> it picks.
+          New-Item -ItemType Directory -Force D:/tgt/release/examples, D:/tgt/release/deps, D:/tgt/release/build/examples, D:/tgt/release/build/deps | Out-Null
           echo "CARGO_TARGET_DIR=D:/tgt" >> $env:GITHUB_ENV
           Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1
           git config --system core.longpaths true
