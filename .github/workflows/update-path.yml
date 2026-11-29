@@ -248,10 +248,11 @@ jobs:
           # rpm -U refuses; the updater never offers that, so reinstall instead.
           same=()
           [ "$old_pkg" != "$new_pkg" ] || [ "$(rpm -q --qf '%{VERSION}' "$old_pkg")" != "$new_ver" ] || same=(--replacepkgs)
-          if ! rpm -U "${same[@]}" "new/$new" > rpm.log 2>&1; then
-            # The whole start of the log: on 29 Nov the only line was a NOKEY one, so filtering it out left
-            # the reason empty (newer Fedora rpm refuses a signature whose key is not imported).
-            problems+=("rpm -U, which the in-app updater runs, failed: $(head -c 300 rpm.log | tr '\n' ' ')")
+          rc=0; rpm -U "${same[@]}" "new/$new" > rpm.log 2>&1 || rc=$?
+          if [ "$rc" != 0 ]; then
+            # 29 Nov: it failed with an EMPTY log, so the exit code and a verbose dry run say why instead.
+            why=$(rpm -U --test -vv "${same[@]}" "new/$new" 2>&1 | grep -viE '^D: ' | tail -n 6 | tr '\n' ' ')
+            problems+=("rpm -U, which the in-app updater runs, failed (exit $rc): $(head -c 300 rpm.log | tr '\n' ' ') | dry run: $why")
           fi
           ver=$(rpm -q --qf '%{VERSION}' "$new_pkg" 2>/dev/null || true)
           [ "$ver" = "$new_ver" ] || problems+=("$new_pkg $new_ver is not installed after the update (rpm says: ${ver:-nothing}).")
